@@ -1,0 +1,26 @@
+$ docker compose -f compose.yaml -f compose.docker-desktop.yaml up -d openshell-gateway
+ Container starter-ch5-seven-layers-openshell-init-1  Starting
+ Container starter-ch5-seven-layers-openshell-init-1  Started
+ Container starter-ch5-seven-layers-openshell-init-1  Waiting
+ Container starter-ch5-seven-layers-openshell-init-1  Exited
+ Container starter-ch5-seven-layers-openshell-gateway-1  Starting
+ Container starter-ch5-seven-layers-openshell-gateway-1  Started
+openshell-gateway-1  | 2026-12-15T12:21:12.965153Z  INFO openshell_server::cli: Gateway-mediated service authentication disabled
+openshell-gateway-1  | 2026-12-15T12:21:12.965155Z  INFO openshell_server::cli: Starting OpenShell server bind=0.0.0.0:8080
+openshell-gateway-1  | 2026-12-15T12:21:12.999687Z  INFO openshell_server: gateway-minted sandbox JWT enabled gateway_id=biu-hackathon-lab
+openshell-gateway-1  | 2026-12-15T12:21:12.999894Z  INFO openshell_server::persistence::sqlite: sizing SQLite connection pool max_connections=5
+openshell-gateway-1  | 2026-12-15T12:21:13.022905Z  INFO openshell_server: Using compute driver driver=docker
+openshell-gateway-1  | 2026-12-15T12:21:13.039310Z  INFO openshell_driver_docker::serve: Starting Docker compute driver socket=/var/lib/openshell/.local/state/openshell/run/docker/Nd4FBc/driver.sock
+openshell-gateway-1  | 2026-12-15T12:21:13.101979Z  WARN driver_rpc{otel.name="grpc" otel.kind="server" rpc.system.name="grpc" rpc.method="_OTHER"}: openshell_driver_docker: Docker Engine 27.3.1 is older than the supported minimum 28.0; sandbox creation may fail. See the support matrix in the OpenShell docs.
+openshell-gateway-1  | 2026-12-15T12:21:13.131314Z  INFO driver_rpc{otel.name="grpc" otel.kind="server" rpc.system.name="grpc" rpc.method="_OTHER"}: openshell_driver_docker: Refreshing mutable Docker runtime image image="quay.io/ai-openshell/supervisor:latest" role="supervisor"
+$ curl http://127.0.0.1:8081/healthz
+ http=000 curl-exit=52
+NAME                                           IMAGE                                                      COMMAND                  SERVICE             CREATED              STATUS              PORTS
+starter-ch5-seven-layers-mcp-gateway-1         ghcr.io/agentic-ai-security-biu-2026/mcp-gateway-stub:v1   "python gateway.py"      mcp-gateway         About a minute ago   Up About a minute   127.0.0.1:8090->8090/tcp
+starter-ch5-seven-layers-openshell-gateway-1   quay.io/ai-openshell/gateway:latest                        "/usr/local/bin/open…"   openshell-gateway   10 seconds ago       Up 8 seconds        127.0.0.1:8080-8081->8080-8081/tcp
+$ (45s later) curl http://127.0.0.1:8081/healthz
+ http=200 curl-exit=0
+openshell-gateway-1  | 2026-12-15T12:21:44.234069Z  INFO openshell_server: Metrics server disabled
+openshell-gateway-1  | 2026-12-15T12:21:44.234106Z  INFO openshell_server: TLS disabled — accepting plaintext connections
+openshell-gateway-1  | 2026-12-15T12:21:44.238807Z  INFO openshell_server::provider_refresh: provider credential refresh worker started interval_seconds=60
+openshell-gateway-1  | 2026-12-15T12:21:44.242224Z  INFO openshell_credential_issuer::refresh::engine: provider credential refresh worker sweep watched_count=0 due_count=0 rotation_requested_count=0
