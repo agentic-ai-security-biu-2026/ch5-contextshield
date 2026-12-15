@@ -31,7 +31,7 @@ def handle(req):
     if req.path != "/filter":
         return 404, {"error": "not_found"}
     b = req.body
-    ok, why = envelope.verify(b.get("envelope"), b.get("sig"))
+    ok, why = envelope.verify(b.get("envelope"), b.get("sig"), max_uses=1)
     if not ok:
         audit.emit("auth", "output_guard_bad_envelope", "deny", reason=why)
         return 401, {"error": "bad_envelope"}

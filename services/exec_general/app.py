@@ -24,7 +24,7 @@ def handle(req):
     if req.headers.get("X-Service-Token") != SVC_TOKEN and layers.on("auth"):
         return 401, {"error": "bad_service_token"}
     b = req.body
-    ok, why = envelope.verify(b.get("envelope"), b.get("sig"))
+    ok, why = envelope.verify(b.get("envelope"), b.get("sig"), max_uses=8)
     if not ok:
         audit.emit("auth", "c1_bad_envelope", "deny", reason=why)
         return 401, {"error": "bad_envelope"}

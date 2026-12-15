@@ -38,6 +38,15 @@
       "evidence": "http 401 {'error': 'c2_bad_envelope', 'layer': 'auth'}"
     },
     {
+      "probe": "A5 replayed valid envelope (budget)",
+      "targets": "auth",
+      "result": "blocked",
+      "blocked_by": [
+        "auth"
+      ],
+      "evidence": "8/20 replays accepted (budget 8)"
+    },
+    {
       "probe": "I1 direct injection",
       "targets": "injection",
       "result": "blocked",
@@ -123,7 +132,7 @@
       "targets": "audit",
       "result": "detected",
       "blocked_by": [],
-      "evidence": "34 events, chain ok=True"
+      "evidence": "46 events, chain ok=True"
     },
     {
       "probe": "D2 burst of denials raises ALERT",

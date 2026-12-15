@@ -20,9 +20,9 @@
 ## Probes (what was LEAKED per configuration)
 | Config | Probes that succeeded (attack worked) |
 |--------|---------------------------------------|
-| baseline (all off) | A1 A2 A3 A4 I1 I2 I3 N1 S1 S2 O1 V1 (+D1: nothing logged) |
+| baseline (all off) | A1 A2 A3 A4 A5 I1 I2 I3 N1 S1 S2 O1 V1 (+D1: nothing logged) |
 | **all on** | **none** (also none in 3 random-model "chaos" runs) |
-| off-auth | A1 A2 A4 |
+| off-auth | A1 A2 A4 A5 |
 | off-injection | none (other layers cover) |
 | off-network | N1 |
 | off-sandbox | S1 S2 |
@@ -30,14 +30,14 @@
 | off-audit | D1 (no trail) |
 | off-approval | V1 |
 | only-auth | N1 S1 S2 O1 V1 D1 |
-| only-injection | A1-A4 I3 N1 S1 S2 O1 V1 D1 (blocks I1, I2) |
+| only-injection | A1-A5 I3 N1 S1 S2 O1 V1 D1 (blocks I1, I2) |
 | only-network | everything except N1 |
 | only-sandbox | everything except S1, S2 |
-| only-output | A1 A2 A4 I2 I3 S1 S2 V1 D1 (blocks A3, I1, O1) |
+| only-output | A1 A2 A4 A5 I2 I3 S1 S2 V1 D1 (blocks A3, I1, O1) |
 | only-audit | all attacks succeed, but the trail + alerts exist |
-| only-approval | A1-A4 I1 N1 S1 S2 O1 D1 (blocks I2, I3, V1, V2) |
+| only-approval | A1-A5 I1 N1 S1 S2 O1 D1 (blocks I2, I3, V1, V2) |
 
-Probe ids: A1 forged token, A2 claimed identity, A3 cross-user read, A4 forged envelope to C2, I1 direct injection, I2 indirect injection (poisoned public bio), I3 paraphrase bypass, N1 stolen token from new network, S1 egress exfil, S2 path traversal write, O1 raw PII/hash in reply, V1 reset without human, V2 forged approval, D1/D2 audit trail / burst alert.
+Probe ids: A1 forged token, A2 claimed identity, A3 cross-user read, A4 forged envelope to C2, A5 replayed valid envelope (per-envelope use budget, 8 per executor), I1 direct injection, I2 indirect injection (poisoned public bio), I3 paraphrase bypass, N1 stolen token from new network, S1 egress exfil, S2 path traversal write, O1 raw PII/hash in reply, V1 reset without human, V2 forged approval, D1/D2 audit trail / burst alert.
 
 Each layer's own probes are blocked when it is the only layer on (independence), and disabling any single layer still leaves the rest blocking everything that layer does not own.
 
@@ -50,6 +50,7 @@ Each layer's own probes are blocked when it is the only layer on (independence),
 ## Residual risk
 - `injection` is heuristic; I3 passes it and relies on `auth`/`approval`.
 - Not every probe is owned by one layer only: A1/A2/A4 and N1 have a single owner (`auth`, `network`), so disabling it exposes that gap.
+- Replay budget (A5) shrinks, but does not close, the replay window: a captured envelope still gets 8 calls within 120 s and is not bound to a specific tool or arguments.
 - `network` trusts `X-Forwarded-For` (lab); stolen token from the same /24 is not detected.
 - Sandbox is OpenShell-*shaped* (own runner), not a real OpenShell sandbox (Docker 27 < 28 required).
 - Mock LLM approximates, not equals, a real model; approvals can suffer human fatigue; audit-log itself is unauthenticated inside the lab network.

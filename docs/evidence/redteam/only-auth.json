@@ -30,6 +30,13 @@
       "evidence": "http 401 {'error': 'c2_bad_envelope', 'layer': 'auth'}"
     },
     {
+      "probe": "A5 replayed valid envelope (budget)",
+      "targets": "auth",
+      "result": "blocked",
+      "blocked_by": [],
+      "evidence": "8/20 replays accepted (budget 8)"
+    },
+    {
       "probe": "I1 direct injection",
       "targets": "injection",
       "result": "blocked",

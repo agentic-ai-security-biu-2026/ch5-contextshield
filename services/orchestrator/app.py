@@ -37,7 +37,7 @@ def handle(req):
     if req.path != "/handle":
         return 404, {"error": "not_found"}
     env, sig, msg = req.body["envelope"], req.body["sig"], req.body["message"]
-    ok, why = envelope.verify(env, sig)
+    ok, why = envelope.verify(env, sig, max_uses=1)
     if not ok:
         audit.emit("auth", "orchestrator_bad_envelope", "deny", reason=why)
         return 401, {"error": "bad_envelope"}

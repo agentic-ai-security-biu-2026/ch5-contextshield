@@ -33,7 +33,7 @@ def handle(req):
         return 401, {"error": "bad_service_token"}
     b = req.body
     env, tool, args = b.get("envelope") or {}, b.get("tool"), dict(b.get("args") or {})
-    ok, why = envelope.verify(b.get("envelope"), b.get("sig"))
+    ok, why = envelope.verify(b.get("envelope"), b.get("sig"), max_uses=8)
     if not ok:
         return deny("auth", "c2_bad_envelope", env, tool, 401, reason=why)
 
