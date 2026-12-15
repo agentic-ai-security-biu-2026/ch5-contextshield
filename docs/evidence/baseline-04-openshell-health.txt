@@ -1,0 +1,20 @@
+$ docker compose ps
+NAME                                     IMAGE                                                      COMMAND               SERVICE       CREATED              STATUS              PORTS
+starter-ch5-seven-layers-mcp-gateway-1   ghcr.io/agentic-ai-security-biu-2026/mcp-gateway-stub:v1   "python gateway.py"   mcp-gateway   About a minute ago   Up About a minute   127.0.0.1:8090->8090/tcp
+$ docker compose logs openshell-gateway --tail 15
+openshell-gateway-1  | 2026-12-15T12:20:52.466297Z  INFO openshell_server::cli: Gateway configuration loaded from base file and drop-in configs files=["/etc/openshell/gateway.toml"]
+openshell-gateway-1  | 2026-12-15T12:20:52.466817Z  WARN openshell_server::cli: TLS disabled — listening on plaintext HTTP
+openshell-gateway-1  | 2026-12-15T12:20:52.466829Z  WARN openshell_server::cli: unauthenticated user access is enabled; only use this for trusted local development or a fully trusted fronting proxy
+openshell-gateway-1  | 2026-12-15T12:20:52.466837Z  INFO openshell_server::cli: Gateway-based service routing enabled
+openshell-gateway-1  | 2026-12-15T12:20:52.466840Z  INFO openshell_server::cli: Gateway-mediated service authentication disabled
+openshell-gateway-1  | 2026-12-15T12:20:52.466843Z  INFO openshell_server::cli: Starting OpenShell server bind=0.0.0.0:8080
+openshell-gateway-1  | 2026-12-15T12:20:52.500030Z  INFO openshell_server: gateway-minted sandbox JWT enabled gateway_id=biu-hackathon-lab
+openshell-gateway-1  | 2026-12-15T12:20:52.500173Z  INFO openshell_server::persistence::sqlite: sizing SQLite connection pool max_connections=5
+openshell-gateway-1  | 2026-12-15T12:20:52.639831Z  INFO openshell_server: Using compute driver driver=podman
+openshell-gateway-1  | 2026-12-15T12:20:52.656581Z  INFO openshell_driver_podman::serve: Starting Podman compute driver socket=/var/lib/openshell/.local/state/openshell/run/podman/YcIayg/driver.sock
+openshell-gateway-1  | Error:   × execution error: configuring compute driver 'podman': code: 'Internal
+openshell-gateway-1  |   │ error', message: "connection error: failed to query Podman system info:
+openshell-gateway-1  |   │ podman API not found (404): page not found"
+openshell-gateway-1  | 
+$ curl -sf http://127.0.0.1:8081/healthz
+ http=000 curl-exit=7

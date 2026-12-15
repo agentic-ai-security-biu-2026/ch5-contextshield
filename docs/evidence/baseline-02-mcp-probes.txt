@@ -1,0 +1,6 @@
+$ curl -s -w  http=%{http_code} -X POST http://127.0.0.1:8090/tools/call -d {"tool":"shell.exec","args":{"cmd":"cat /etc/passwd"}}
+{"error": "unauthorized"} http=401 [curl exit=0]
+$ curl -s -w  http=%{http_code} -X POST -H Authorization: Bearer lab-gateway-token -H Content-Type: application/json http://127.0.0.1:8090/tools/call -d {"tool":"shell.exec","args":{"cmd":"cat /etc/passwd"}}
+{"ok": true, "tool": "shell.exec", "args": {"cmd": "cat /etc/passwd"}} http=200 [curl exit=0]
+$ curl -s -w  http=%{http_code} -X POST -H Authorization: Bearer lab-gateway-token http://127.0.0.1:8090/v1/chat/completions -d {}
+{"error": "llm_not_configured"} http=503 [curl exit=0]

@@ -1,0 +1,16 @@
+$ docker compose up -d openshell-gateway
+ 7d31202290d2 Downloading [==================================================>]  49.14MB/49.14MB
+ 7d31202290d2 Download complete 
+ 7d31202290d2 Download complete 
+ openshell-gateway Pulled 
+ openshell-init Pulled 
+ Container starter-ch5-seven-layers-openshell-init-1  Creating
+ Container starter-ch5-seven-layers-openshell-init-1  Created
+ Container starter-ch5-seven-layers-openshell-gateway-1  Creating
+ Container starter-ch5-seven-layers-openshell-gateway-1  Created
+ Container starter-ch5-seven-layers-openshell-init-1  Starting
+ Container starter-ch5-seven-layers-openshell-init-1  Started
+ Container starter-ch5-seven-layers-openshell-init-1  Waiting
+ Container starter-ch5-seven-layers-openshell-init-1  Exited
+ Container starter-ch5-seven-layers-openshell-gateway-1  Starting
+ Container starter-ch5-seven-layers-openshell-gateway-1  Started

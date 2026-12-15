@@ -1,0 +1,19 @@
+$ docker compose up -d --build mcp-gateway
+#8 exporting attestation manifest sha256:822bb919e5899af92d6526240d670881546e2dec4943044a2fd1c51243ef73e3
+#8 exporting attestation manifest sha256:822bb919e5899af92d6526240d670881546e2dec4943044a2fd1c51243ef73e3 0.1s done
+#8 exporting manifest list sha256:09f68ddd72098fbe345470e8527279138d661200ea4bb4bbd3f8f3ec2975c1c7 0.0s done
+#8 naming to ghcr.io/agentic-ai-security-biu-2026/mcp-gateway-stub:v1 done
+#8 unpacking to ghcr.io/agentic-ai-security-biu-2026/mcp-gateway-stub:v1 0.0s done
+#8 DONE 0.4s
+
+#9 [mcp-gateway] resolving provenance for metadata file
+#9 DONE 0.0s
+ Network starter-ch5-seven-layers_default  Creating
+ Network starter-ch5-seven-layers_default  Created
+ Container starter-ch5-seven-layers-mcp-gateway-1  Creating
+ Container starter-ch5-seven-layers-mcp-gateway-1  Created
+ Container starter-ch5-seven-layers-mcp-gateway-1  Starting
+ Container starter-ch5-seven-layers-mcp-gateway-1  Started
+exit=0
+$ curl -sf http://127.0.0.1:8090/healthz
+{"ok": true, "allowlist": ["*"]} exit=0
