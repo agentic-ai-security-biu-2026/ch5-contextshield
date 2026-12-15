@@ -1,0 +1,74 @@
+"""Layer 6: append-only, hash-chained audit log + a tiny anomaly detector.
+The log never blocks anything; it exists so unusual sequences are noticed and can't be silently rewritten."""
+import hashlib
+import json
+import os
+import threading
+import time
+from collections import defaultdict, deque
+
+from common.http import serve
+
+PATH = os.environ.get("AUDIT_FILE", "/data/audit.jsonl")
+LOCK = threading.Lock()
+EVENTS = []
+DENIES = defaultdict(lambda: deque(maxlen=50))   # user -> timestamps of deny events
+RECENT_ANOMALY = {}                               # user -> ts of last network anomaly
+BURST_N, BURST_WINDOW = 3, 60
+
+
+def _hash(rec):
+    return hashlib.sha256(json.dumps(rec, sort_keys=True).encode()).hexdigest()
+
+
+def append(rec):
+    rec = {**rec, "seq": len(EVENTS), "ts": round(time.time(), 3),
+           "prev": EVENTS[-1]["hash"] if EVENTS else "0" * 64}
+    rec["hash"] = _hash(rec)
+    EVENTS.append(rec)
+    os.makedirs(os.path.dirname(PATH), exist_ok=True)
+    with open(PATH, "a") as f:
+        f.write(json.dumps(rec) + "\n")
+    return rec
+
+
+def detect(rec):
+    """Critical-event rules. Emits ALERT records (never blocks)."""
+    user, now = rec.get("user_id") or rec.get("client") or "?", time.time()
+    if rec.get("event") == "ip_anomaly":
+        RECENT_ANOMALY[user] = now
+    if rec["verdict"] == "deny":
+        q = DENIES[user]
+        q.append(now)
+        if len([t for t in q if now - t <= BURST_WINDOW]) == BURST_N:
+            append({"service": "audit-log", "layer": "audit", "event": "ALERT_burst_denials", "verdict": "alert",
+                    "user_id": user, "detail": f">={BURST_N} denials in {BURST_WINDOW}s"})
+    if rec.get("event") in ("tool_call_sensitive", "approval_requested") and now - RECENT_ANOMALY.get(user, 0) < 300:
+        append({"service": "audit-log", "layer": "audit", "event": "ALERT_sensitive_after_ip_anomaly",
+                "verdict": "alert", "user_id": user, "detail": rec.get("tool")})
+
+
+def handle(req):
+    with LOCK:
+        if req.path == "/event" and req.method == "POST":
+            rec = append(req.body)
+            detect(rec)
+            return 200, {"seq": rec["seq"]}
+        if req.path == "/events":
+            since = int(req.query.get("since", 0))
+            return 200, {"events": EVENTS[since:], "count": len(EVENTS)}
+        if req.path == "/verify":
+            prev = "0" * 64
+            for r in EVENTS:
+                body = {k: v for k, v in r.items() if k != "hash"}
+                if r["prev"] != prev or _hash(body) != r["hash"]:
+                    return 200, {"ok": False, "broken_at": r["seq"]}
+                prev = r["hash"]
+            return 200, {"ok": True, "length": len(EVENTS)}
+        if req.path == "/alerts":
+            return 200, {"alerts": [r for r in EVENTS if r["verdict"] == "alert"]}
+    return 404, {"error": "not_found"}
+
+
+if __name__ == "__main__":
+    serve(handle, 8106, "audit-log")

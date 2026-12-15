@@ -1,0 +1,21 @@
+# OpenShell-shaped declarative policy for the user-data tool sandbox (layer 4).
+# Enforced by services/sandbox_runner OUTSIDE the agent/orchestrator/executor processes.
+# Pattern only: same sections as an OpenShell policy (paths / processes / egress / http).
+# The runner is the single enforcement point, so this is ONE layer (not also "process isolation").
+
+paths:
+  write:
+    - /data/exports
+    - /data/avatars
+processes:
+  allow:
+    - tool_import_avatar
+    - tool_export_data
+egress:
+  allow_hosts:
+    - steel-backend
+http:
+  methods:
+    - GET
+  follow_redirects: false
+  max_bytes: 1048576

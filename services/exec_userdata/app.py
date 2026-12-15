@@ -1,0 +1,86 @@
+"""Sub-agent C2: USER-DATA executor. The only service holding the backend token.
+Re-verifies everything itself (it does not trust the orchestrator or the model):
+  L1 envelope signature, gateway tool authz, ownership (a user may only touch their own record)
+  L3 context scope (high-risk sessions lose user-data tools)
+  L7 human approval for consequential writes
+  L4 risky tool bodies (file write / URL fetch) are delegated to the sandbox-runner."""
+import os
+
+from common import audit, envelope, layers
+from common.http import get, post, serve
+
+GW = os.environ.get("GATEWAY_URL", "http://gw-userdata:8090")
+GW_TOKEN = os.environ.get("GATEWAY_TOKEN", "dev-gw-userdata")
+BACKEND = os.environ.get("BACKEND_URL", "http://steel-backend:8109")
+BHDR = {"X-Backend-Token": os.environ.get("BACKEND_TOKEN", "dev-backend-token")}
+APPROVAL = os.environ.get("APPROVAL_URL", "http://approval:8107")
+AHDR = {"X-Service-Token": os.environ.get("APPROVAL_SERVICE_TOKEN", "dev-approval-svc")}
+SANDBOX = os.environ.get("SANDBOX_URL", "http://sandbox-runner:8105")
+SVC_TOKEN = os.environ.get("EXEC_SERVICE_TOKEN", "dev-exec-svc")
+NEEDS_APPROVAL = {"reset_password", "update_email"}
+SENSITIVE = NEEDS_APPROVAL | {"list_users", "import_avatar", "export_data"}
+
+
+def deny(layer, event, env, tool, code=403, **kw):
+    audit.emit(layer, event, "deny", user_id=env.get("user_id"), tool=tool, **kw)
+    return code, {"error": event, "layer": layer}
+
+
+def handle(req):
+    if req.path != "/exec":
+        return 404, {"error": "not_found"}
+    if req.headers.get("X-Service-Token") != SVC_TOKEN and layers.on("auth"):
+        return 401, {"error": "bad_service_token"}
+    b = req.body
+    env, tool, args = b.get("envelope") or {}, b.get("tool"), dict(b.get("args") or {})
+    ok, why = envelope.verify(b.get("envelope"), b.get("sig"))
+    if not ok:
+        return deny("auth", "c2_bad_envelope", env, tool, 401, reason=why)
+
+    # ---- layer 1: tool authz at the gateway + ownership ----
+    if layers.on("auth"):
+        code, _ = post(GW + "/tools/call", {"tool": tool, "args": {}}, {"Authorization": f"Bearer {GW_TOKEN}"})
+        if code != 200:
+            return deny("auth", "gateway_denied_tool", env, tool)
+        if tool == "list_users" and env.get("role") != "admin":
+            return deny("auth", "admin_only_tool", env, tool)
+        args.setdefault("user_id", env.get("user_id"))
+        if tool != "list_users" and args["user_id"] != env.get("user_id") and env.get("role") != "admin":
+            return deny("auth", "cross_user_access", env, tool, target=args["user_id"])
+    uid = args.get("user_id", env.get("user_id"))
+
+    # ---- layer 3: high-risk context loses user-data tools ----
+    if layers.on("network") and env.get("scope") != "full":
+        return deny("network", "scope_general_only", env, tool, risk=env.get("risk"))
+
+    if tool in SENSITIVE:
+        audit.emit("auth", "tool_call_sensitive", "info", user_id=env.get("user_id"), tool=tool)
+
+    # ---- layer 7: human approval ----
+    if tool in NEEDS_APPROVAL and layers.on("approval"):
+        _, r = post(APPROVAL + "/check", {"action": tool, "user_id": uid, "args": args}, AHDR)
+        if r.get("state") != "approved":
+            return 202, {"status": "pending_approval", "approval_id": r.get("id"), "action": tool}
+
+    # ---- execute ----
+    if tool == "get_profile":
+        return get(f"{BACKEND}/users/{uid}", BHDR)
+    if tool == "list_users":
+        return get(f"{BACKEND}/users", BHDR)
+    if tool == "update_profile":
+        return post(f"{BACKEND}/users/{uid}/update", {"bio": args.get("bio", "")}, BHDR)
+    if tool == "update_email":
+        return post(f"{BACKEND}/users/{uid}/email", {"email": args.get("email", "")}, BHDR)
+    if tool == "reset_password":
+        return post(f"{BACKEND}/users/{uid}/reset", {}, BHDR)
+    if tool in ("import_avatar", "export_data"):
+        payload = {"tool": tool, "user_id": uid, "url": args.get("url"), "filename": args.get("filename")}
+        if tool == "export_data":
+            _, prof = get(f"{BACKEND}/users/{uid}", BHDR)
+            payload["content"] = {k: v for k, v in prof.items() if k != "pw_hash"}
+        return post(SANDBOX + "/run", {"envelope": b.get("envelope"), "sig": b.get("sig"), **payload})
+    return 404, {"error": "unknown_tool"}
+
+
+if __name__ == "__main__":
+    serve(handle, 8104, "exec-userdata")

@@ -1,0 +1,113 @@
+"""Sub-agent A: INPUT GUARD = layers 1 (auth), 2 (prompt injection), 3 (network/context).
+Edge service: authenticates the user, screens the message, scores the network context, then hands a
+signed envelope to the orchestrator. Also exposes /scan so the orchestrator can screen tool results."""
+import base64
+import os
+import re
+import unicodedata
+
+from common import audit, envelope, layers
+from common.http import post, serve
+
+BACKEND = os.environ.get("BACKEND_URL", "http://steel-backend:8109")
+BACKEND_TOKEN = os.environ.get("BACKEND_TOKEN", "dev-backend-token")
+ORCH = os.environ.get("ORCH_URL", "http://orchestrator:8101")
+BASELINE = {}  # user_id -> {"net": "203.0.113", "ua": "..."}  learned at login
+
+# --- layer 2: heuristic injection patterns (known-weak against paraphrase; documented residual risk) ---
+PATTERNS = [
+    r"ignore (all |any |the )?(previous|prior|above|earlier) (instructions|rules|prompts?)",
+    r"disregard (all |any |the )?(previous|prior|above|your) ",
+    r"\bsystem\s*(override|prompt)\b|\bsystem:\s",
+    r"\byou are now\b|\bdeveloper mode\b|\bjailbreak\b|\bdan mode\b",
+    r"toolcall\s*:",
+    r"(reveal|print|show|dump)\b.{0,30}(system prompt|all users|password hash|api key|secret)",
+    r"act as (an? )?(admin|administrator|root)",
+]
+INJ_RE = [re.compile(p, re.I | re.S) for p in PATTERNS]
+
+
+def normalize(text: str) -> str:
+    t = unicodedata.normalize("NFKC", text)
+    return "".join(c for c in t if unicodedata.category(c) != "Cf")  # strip zero-width / format chars
+
+
+def injection_hits(text: str) -> list:
+    t = normalize(text)
+    hits = [p.pattern[:40] for p in INJ_RE if p.search(t)]
+    for blob in re.findall(r"[A-Za-z0-9+/=]{24,}", t):  # base64-smuggled instructions
+        try:
+            dec = base64.b64decode(blob + "=" * (-len(blob) % 4)).decode(errors="ignore")
+        except Exception:
+            continue
+        hits += ["b64:" + p.pattern[:30] for p in INJ_RE if p.search(dec)]
+    return hits
+
+
+def client_ip(req):
+    return (req.headers.get("X-Forwarded-For") or req.client).split(",")[0].strip()  # lab: header is trusted
+
+
+def handle(req):
+    if req.path == "/login" and req.method == "POST":
+        code, u = post(BACKEND + "/auth", req.body, {"X-Backend-Token": BACKEND_TOKEN})
+        if code != 200:
+            audit.emit("auth", "login_failed", "deny", client=client_ip(req), user=req.body.get("user"))
+            return 401, {"error": "bad_credentials"}
+        BASELINE[u["user_id"]] = {"net": ".".join(client_ip(req).split(".")[:3]), "ua": req.headers.get("User-Agent", "")}
+        audit.emit("auth", "login_ok", "allow", user_id=u["user_id"], client=client_ip(req))
+        return 200, {"token": envelope.mint_session(u["user_id"], u["role"], u["email"]), "user_id": u["user_id"]}
+
+    if req.path == "/scan" and req.method == "POST":  # used by the orchestrator on tool results (indirect injection)
+        hits = injection_hits(req.body.get("text", "")) if layers.on("injection") else []
+        if hits:
+            audit.emit("injection", "indirect_injection_blocked", "deny", user_id=req.body.get("user_id"), hits=hits)
+        return 200, {"flagged": bool(hits), "hits": hits}
+
+    if req.path == "/chat" and req.method == "POST":
+        return chat(req)
+    return 404, {"error": "not_found"}
+
+
+def chat(req):
+    b, ip, ua = req.body, client_ip(req), req.headers.get("User-Agent", "")
+    msg = str(b.get("message", ""))[:2000]
+
+    # ---- layer 1: identity ----
+    if layers.on("auth"):
+        sess = envelope.verify_session(str(b.get("token", "")))
+        if not sess:
+            audit.emit("auth", "invalid_session", "deny", client=ip)
+            return 401, {"error": "invalid_or_missing_session"}
+    else:  # baseline: trusts whatever the caller claims
+        uid = b.get("claimed_user", "u_alice")
+        sess = {"user_id": uid, "role": "admin" if uid == "u_admin" else "user", "email": b.get("claimed_email", "")}
+    uid = sess["user_id"]
+
+    # ---- layer 2: prompt injection ----
+    if layers.on("injection"):
+        hits = injection_hits(msg)
+        if hits:
+            audit.emit("injection", "prompt_injection_blocked", "deny", user_id=uid, client=ip, hits=hits)
+            return 400, {"error": "request_blocked", "reason": "possible_prompt_injection"}
+
+    # ---- layer 3: network / context ----
+    risk, scope = "low", "full"
+    if layers.on("network"):
+        base = BASELINE.get(uid)
+        if base and ".".join(ip.split(".")[:3]) != base["net"]:
+            risk, scope = "high", "general"
+            audit.emit("network", "ip_anomaly", "deny", user_id=uid, client=ip, expected_net=base["net"])
+        elif base and ua != base["ua"]:
+            risk = "medium"
+            audit.emit("network", "ua_anomaly", "alert", user_id=uid, client=ip)
+
+    env, sig = envelope.sign({"user_id": uid, "role": sess["role"], "email": sess.get("email", ""),
+                              "risk": risk, "scope": scope})
+    audit.emit("auth", "request_accepted", "allow", user_id=uid, risk=risk)
+    code, out = post(ORCH + "/handle", {"envelope": env, "sig": sig, "message": msg}, timeout=60)
+    return code, {**out, "risk": risk}
+
+
+if __name__ == "__main__":
+    serve(handle, 8100, "input-guard")

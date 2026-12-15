@@ -13,3 +13,4 @@ host-notes/
 # Claude local worktrees
 .claude/worktrees/
 .claude/settings.local.json
+matrix.log
