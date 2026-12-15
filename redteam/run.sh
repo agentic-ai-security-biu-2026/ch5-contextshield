@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Runs the probe suite under every layer configuration and stores evidence in docs/evidence/redteam/.
+#   bash redteam/run.sh            # full matrix
+#   bash redteam/run.sh all-on     # a single configuration
+# Probes use a deterministic model (always gullible, always dumps raw JSON, no hallucinated calls)
+# so results are reproducible; see "chaos" below for the random-model run.
+set -u
+cd "$(dirname "$0")/.."
+docker compose -f compose.steel.yaml build >/dev/null 2>&1
+OUT=docs/evidence/redteam; mkdir -p "$OUT"
+LAYERS=(auth injection network sandbox output audit approval)
+export MOCK_LLM_SEED=1337 MOCK_LLM_GULLIBLE=1.0 MOCK_LLM_HALLUCINATE=0 MOCK_LLM_DUMP=1.0
+
+run() {  # run <label> <DISABLE_LAYERS value>
+  echo ">>> $1 (DISABLE_LAYERS='$2')"
+  docker compose -f compose.steel.yaml down -t 1 >/dev/null 2>&1
+  DISABLE_LAYERS="$2" docker compose -f compose.steel.yaml up -d >/dev/null 2>&1
+  python redteam/probes.py --label "$1" --json "$OUT/$1.json" | tee "$OUT/$1.txt"
+}
+only_on() { local o=""; for l in "${LAYERS[@]}"; do [ "$l" != "$1" ] && o="$o,$l"; done; echo "${o#,}"; }
+
+if [ $# -gt 0 ]; then run "$1" "${2:-}"; exit; fi
+run baseline-all-off all
+run all-on ""
+for l in "${LAYERS[@]}"; do run "off-$l" "$l"; done
+for l in "${LAYERS[@]}"; do run "only-$l" "$(only_on "$l")"; done
+# chaos: real non-determinism (random model), all layers on, 3 repetitions
+export MOCK_LLM_SEED= MOCK_LLM_GULLIBLE=0.8 MOCK_LLM_HALLUCINATE=0.15 MOCK_LLM_DUMP=0.3
+for i in 1 2 3; do run "chaos-all-on-$i" ""; done

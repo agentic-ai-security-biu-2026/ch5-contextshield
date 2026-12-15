@@ -1,0 +1,72 @@
+"""Tiny stdlib HTTP helpers shared by all services."""
+import json
+import urllib.error
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from types import SimpleNamespace
+from urllib.parse import parse_qs, urlparse
+
+
+def _call(req, timeout):
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read()
+            code = r.status
+    except urllib.error.HTTPError as e:
+        raw, code = e.read(), e.code
+    except Exception as e:  # network error
+        return 502, {"error": "unreachable", "detail": str(e)}
+    try:
+        return code, json.loads(raw or b"{}")
+    except json.JSONDecodeError:
+        return code, {"raw": raw.decode(errors="replace")}
+
+
+def post(url, payload, headers=None, timeout=30):
+    h = {"Content-Type": "application/json", **(headers or {})}
+    return _call(urllib.request.Request(url, json.dumps(payload).encode(), h, method="POST"), timeout)
+
+
+def get(url, headers=None, timeout=30):
+    return _call(urllib.request.Request(url, headers=headers or {}, method="GET"), timeout)
+
+
+def serve(handle, port, name):
+    """handle(req) -> (status, dict). req has method, path, query, headers, body, client."""
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            return
+
+        def _do(self):
+            u = urlparse(self.path)
+            n = int(self.headers.get("Content-Length", "0") or 0)
+            body = {}
+            if n:
+                try:
+                    body = json.loads(self.rfile.read(n).decode() or "{}")
+                except json.JSONDecodeError:
+                    return self._send(400, {"error": "bad_json"})
+            req = SimpleNamespace(
+                method=self.command, path=u.path, query={k: v[0] for k, v in parse_qs(u.query).items()},
+                headers=self.headers, body=body, client=self.client_address[0])
+            if u.path == "/healthz":
+                return self._send(200, {"ok": True, "service": name})
+            try:
+                code, obj = handle(req)
+            except Exception as e:  # fail closed
+                code, obj = 500, {"error": "internal", "detail": str(e)}
+            self._send(code, obj)
+
+        def _send(self, code, obj):
+            raw = json.dumps(obj).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        do_GET = do_POST = _do
+
+    print(f"[{name}] listening on :{port}", flush=True)
+    ThreadingHTTPServer(("0.0.0.0", port), H).serve_forever()
