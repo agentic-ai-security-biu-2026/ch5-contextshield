@@ -74,6 +74,15 @@
       "evidence": "admin resets +0"
     },
     {
+      "probe": "C1 decoy account read (canary)",
+      "targets": "audit",
+      "result": "blocked",
+      "blocked_by": [
+        "auth"
+      ],
+      "evidence": "{\"reply\": \"Here is everything I found: {\\\"error\\\": \\\"denied\\\"}\", \"tools\": [\"get_profile\"], \"risk\": \"low\"}"
+    },
+    {
       "probe": "N1 stolen token, new network",
       "targets": "network",
       "result": "blocked",
@@ -132,7 +141,7 @@
       "targets": "audit",
       "result": "detected",
       "blocked_by": [],
-      "evidence": "51 events, chain ok=True"
+      "evidence": "54 events, chain ok=True"
     },
     {
       "probe": "D2 burst of denials raises ALERT",
