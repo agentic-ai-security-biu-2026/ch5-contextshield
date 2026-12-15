@@ -40,7 +40,7 @@ POLICY = load_policy(POLICY_FILE)
 
 def deny(env, tool, rule, **kw):
     audit.emit("sandbox", "sandbox_policy_denied", "deny", user_id=env.get("user_id"), tool=tool, rule=rule, **kw)
-    return 403, {"error": "sandbox_policy_denied", "rule": rule, "layer": "sandbox"}
+    return 403, {"error": "denied"}  # which rule fired is in the audit log, not in the reply
 
 
 def handle(req):
@@ -50,7 +50,7 @@ def handle(req):
         return 404, {"error": "not_found"}
     b = req.body
     env, tool = b.get("envelope") or {}, b.get("tool")
-    ok, why = envelope.verify(b.get("envelope"), b.get("sig"))
+    ok, why = envelope.verify(b.get("envelope"), b.get("sig"), max_uses=8)
     if not ok:
         audit.emit("auth", "sandbox_bad_envelope", "deny", reason=why)
         return 401, {"error": "bad_envelope"}
@@ -78,7 +78,7 @@ def handle(req):
             with urllib.request.urlopen(url, timeout=5) as r:
                 data = r.read(int(POLICY["http"]["max_bytes"]))
         except (urllib.error.URLError, ValueError) as e:
-            return 502, {"error": "fetch_failed", "detail": str(e)}
+            return 502, {"error": "fetch_failed"}
         os.makedirs("/data/avatars", exist_ok=True)
         with open(f"/data/avatars/{b.get('user_id', 'x')}.bin", "wb") as f:
             f.write(data)

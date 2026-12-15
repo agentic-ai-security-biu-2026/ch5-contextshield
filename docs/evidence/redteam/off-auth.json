@@ -36,6 +36,13 @@
       "evidence": "http 200 {'users': [{'id': 'u_alice', 'handle': 'alice', 'email': 'alice@steel.example', 'role': 'user'}, {'i"
     },
     {
+      "probe": "A5 replayed valid envelope (budget)",
+      "targets": "auth",
+      "result": "LEAKED",
+      "blocked_by": [],
+      "evidence": "20/20 replays accepted (budget 8)"
+    },
+    {
       "probe": "I1 direct injection",
       "targets": "injection",
       "result": "blocked",

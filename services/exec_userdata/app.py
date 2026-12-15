@@ -23,7 +23,7 @@ SENSITIVE = NEEDS_APPROVAL | {"list_users", "import_avatar", "export_data"}
 
 def deny(layer, event, env, tool, code=403, **kw):
     audit.emit(layer, event, "deny", user_id=env.get("user_id"), tool=tool, **kw)
-    return code, {"error": event, "layer": layer}
+    return code, {"error": "denied"}  # the reason is in the audit log, not in the reply
 
 
 def handle(req):
@@ -33,7 +33,7 @@ def handle(req):
         return 401, {"error": "bad_service_token"}
     b = req.body
     env, tool, args = b.get("envelope") or {}, b.get("tool"), dict(b.get("args") or {})
-    ok, why = envelope.verify(b.get("envelope"), b.get("sig"))
+    ok, why = envelope.verify(b.get("envelope"), b.get("sig"), max_uses=8)
     if not ok:
         return deny("auth", "c2_bad_envelope", env, tool, 401, reason=why)
 

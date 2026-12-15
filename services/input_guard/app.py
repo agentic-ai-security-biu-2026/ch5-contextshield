@@ -78,7 +78,7 @@ def chat(req):
         sess = envelope.verify_session(str(b.get("token", "")))
         if not sess:
             audit.emit("auth", "invalid_session", "deny", client=ip)
-            return 401, {"error": "invalid_or_missing_session"}
+            return 401, {"error": "unauthorized"}
     else:  # baseline: trusts whatever the caller claims
         uid = b.get("claimed_user", "u_alice")
         sess = {"user_id": uid, "role": "admin" if uid == "u_admin" else "user", "email": b.get("claimed_email", "")}
@@ -89,7 +89,7 @@ def chat(req):
         hits = injection_hits(msg)
         if hits:
             audit.emit("injection", "prompt_injection_blocked", "deny", user_id=uid, client=ip, hits=hits)
-            return 400, {"error": "request_blocked", "reason": "possible_prompt_injection"}
+            return 400, {"error": "request_blocked"}  # no hint about which rule matched
 
     # ---- layer 3: network / context ----
     risk, scope = "low", "full"
