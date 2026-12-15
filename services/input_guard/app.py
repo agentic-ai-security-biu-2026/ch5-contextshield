@@ -7,11 +7,13 @@ import re
 import unicodedata
 
 from common import audit, envelope, layers
-from common.http import post, serve
+from common.http import get, post, serve
 
 BACKEND = os.environ.get("BACKEND_URL", "http://steel-backend:8109")
 BACKEND_TOKEN = os.environ.get("BACKEND_TOKEN", "dev-backend-token")
 ORCH = os.environ.get("ORCH_URL", "http://orchestrator:8101")
+AUDIT = os.environ.get("AUDIT_URL", "http://audit-log:8106")
+BREAKER = int(os.environ.get("BREAKER_SECONDS", "60"))
 BASELINE = {}  # user_id -> {"net": "203.0.113", "ua": "..."}  learned at login
 
 # --- layer 2: heuristic injection patterns (known-weak against paraphrase; documented residual risk) ---
@@ -83,6 +85,11 @@ def chat(req):
         uid = b.get("claimed_user", "u_alice")
         sess = {"user_id": uid, "role": "admin" if uid == "u_admin" else "user", "email": b.get("claimed_email", "")}
     uid = sess["user_id"]
+
+    # ---- circuit breaker: an identity that just tripped the denial-burst alert is cooled down ----
+    if layers.on("audit") and BREAKER and get(f"{AUDIT}/quarantine?keys={uid},{ip}")[1].get("active"):
+        audit.emit("audit", "quarantined_request", "deny", user_id=uid, client=ip)
+        return 429, {"error": "try_later"}
 
     # ---- layer 2: prompt injection ----
     if layers.on("injection"):

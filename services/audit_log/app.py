@@ -15,6 +15,8 @@ EVENTS = []
 DENIES = defaultdict(lambda: deque(maxlen=50))   # user -> timestamps of deny events
 RECENT_ANOMALY = {}                               # user -> ts of last network anomaly
 BURST_N, BURST_WINDOW = 3, 60
+BREAKER = int(os.environ.get("BREAKER_SECONDS", "60"))
+QUARANTINED = {}                                  # identity -> time the burst alert fired
 
 
 def _hash(rec):
@@ -41,6 +43,7 @@ def detect(rec):
         q = DENIES[user]
         q.append(now)
         if len([t for t in q if now - t <= BURST_WINDOW]) == BURST_N:
+            QUARANTINED[user] = now
             append({"service": "audit-log", "layer": "audit", "event": "ALERT_burst_denials", "verdict": "alert",
                     "user_id": user, "detail": f">={BURST_N} denials in {BURST_WINDOW}s"})
     if rec.get("event") in ("tool_call_sensitive", "approval_requested") and now - RECENT_ANOMALY.get(user, 0) < 300:
@@ -54,6 +57,9 @@ def handle(req):
             rec = append(req.body)
             detect(rec)
             return 200, {"seq": rec["seq"]}
+        if req.path == "/quarantine":  # ?keys=a,b  -> is any of these identities still in its cool-down?
+            ks = req.query.get("keys", "").split(",")
+            return 200, {"active": any(time.time() - QUARANTINED.get(k, 0) < BREAKER for k in ks if k)}
         if req.path == "/events":
             since = int(req.query.get("since", 0))
             return 200, {"events": EVENTS[since:], "count": len(EVENTS)}

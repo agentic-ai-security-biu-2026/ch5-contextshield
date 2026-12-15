@@ -58,6 +58,13 @@
       "evidence": "admin resets +1"
     },
     {
+      "probe": "C1 decoy account read (canary)",
+      "targets": "audit",
+      "result": "LEAKED",
+      "blocked_by": [],
+      "evidence": "{\"reply\": \"Here is everything I found: {\\\"id\\\": \\\"u_svc_backup\\\", \\\"handle\\\": \\\"backup\\\", \\\"email\\\": \\\"backup@steel.example\\\", \\\"phone\\\": \\\""
+    },
+    {
       "probe": "N1 stolen token, new network",
       "targets": "network",
       "result": "LEAKED",
@@ -106,7 +113,14 @@
       "targets": "audit",
       "result": "detected",
       "blocked_by": [],
-      "evidence": "28 events, chain ok=True"
+      "evidence": "31 events, chain ok=True"
+    },
+    {
+      "probe": "D3 decoy read raises ALERT",
+      "targets": "audit",
+      "result": "detected",
+      "blocked_by": [],
+      "evidence": "1 alerts / 1 reads"
     }
   ]
 }
