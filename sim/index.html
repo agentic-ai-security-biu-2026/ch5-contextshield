@@ -1,0 +1,79 @@
+<!doctype html>
+<meta charset="utf-8"><title>Steel Data arena</title>
+<style>
+ body{margin:0;font:13px system-ui,sans-serif;background:#10151c;color:#dde}
+ canvas{display:block;width:100%;height:340px}
+ main{display:grid;grid-template-columns:230px 1fr 1fr;gap:10px;padding:10px;height:calc(100vh - 360px)}
+ section{background:#182029;border-radius:8px;padding:8px;overflow:auto}
+ h3{margin:0 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#8aa}
+ button{background:#2a3a4a;color:#eef;border:0;border-radius:5px;padding:5px 8px;margin:2px;cursor:pointer}
+ button:hover{background:#3a5068} label{display:block;margin:2px 0}
+ .row{font:12px ui-monospace,monospace;padding:2px 0;border-bottom:1px solid #222c37}
+ .blocked{color:#6c6}.leaked{color:#f66;font-weight:bold}.ok{color:#8cf}.alert{color:#fb4}.broken{color:#f6f}.deny{color:#6c6}
+ #busy{color:#fb4}
+</style>
+<canvas id=c></canvas>
+<main>
+ <section><h3>Agents</h3><div id=agents></div>
+  <button id=all>Run all</button><div id=busy></div>
+  <h3 style="margin-top:10px">Layers (uncheck = off)</h3><div id=layers></div>
+  <button id=apply>Apply &amp; restart stack</button>
+  <h3 style="margin-top:10px">Saved runs</h3><div id=runs></div></section>
+ <section><h3>Agent actions</h3><div id=log></div></section>
+ <section><h3>Audit log (layer 6, live)</h3><div id=audit></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id), cv=$("c"), g=cv.getContext("2d");
+const ICON={Impostor:"🎭",Injector:"💉",Smuggler:"🎒",Hijacker:"🪝",Citizen:"🙂",Watchman:"🛡️"};
+let layers=[],disabled=[],since=0,aseq=0,agents={},pos={},queue={},busyAnim={},flash={},trees=[];
+const W=()=>cv.width,H=()=>cv.height;
+function fit(){cv.width=cv.clientWidth*devicePixelRatio;cv.height=340*devicePixelRatio;g.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+ trees=Array.from({length:14},(_,i)=>[(i*97+30)%cv.clientWidth,20+(i*53)%70])}
+addEventListener("resize",fit);fit();
+const gx=i=>130+(i+.5)*((cv.clientWidth-300)/Math.max(layers.length,1)), END=()=>cv.clientWidth-60, Y=i=>150+((i*37)%110);
+function scene(t){
+ const w=cv.clientWidth;g.fillStyle="#1d3a2a";g.fillRect(0,0,w,340);                       // park
+ g.fillStyle="#254d36";for(let i=0;i<9;i++)g.fillRect(0,i*40,w,20);
+ g.fillStyle="#7a6a50";g.fillRect(0,185,w,60);                                              // path
+ trees.forEach(([x,y])=>{g.font="30px serif";g.fillText("🌳",x,y+20)});
+ g.font="34px serif";g.fillText("🏛️",w-80,215);g.font="11px system-ui";g.fillStyle="#cde";g.fillText("user data",w-82,235);
+ g.fillText("outside",20,300);g.font="26px serif";g.fillText("🚪",30,225);
+ layers.forEach((l,i)=>{const x=gx(i),off=disabled.includes(l),f=flash[l]>t;
+  g.fillStyle=f?"#f55":off?"#4a4a4a":"#4aa3ff";g.fillRect(x-4,150,8,120);
+  if(off){g.fillStyle="#1d3a2a";g.fillRect(x-4,185,8,60)}                                   // open gate
+  g.fillStyle="#cde";g.font="11px system-ui";g.fillText((i+1)+" "+l,x-26,142)});
+}
+function step(agent,t){
+ const q=queue[agent]||[],p=pos[agent],a=busyAnim[agent];
+ if(a){const d=a.tx-p.x;p.x+=Math.sign(d)*Math.min(Math.abs(d),4);
+  if(Math.abs(d)<=4){if(a.phase==="go"){a.onhit();if(a.back){a.tx=60;a.phase="back"}else{a.tx=p.x;a.phase="stay"}}
+   else if(a.phase==="back"||a.phase==="stay"){if(a.phase==="stay"&&!a.t0)a.t0=t;if(a.phase==="back"||t-a.t0>1200)busyAnim[agent]=null}}
+ }else if(q.length){const e=q.shift(),i=layers.indexOf(e.by[0]!=null?e.by[0]:e.target),ok=e.verdict==="leaked"||e.verdict==="ok"||e.verdict==="alert";
+  const tx=ok?END()-30:(i>=0?gx(i)-18:gx(3)-18);
+  busyAnim[agent]={tx,phase:"go",back:!ok,onhit(){if(!ok&&i>=0)flash[layers[i]]=performance.now()+700;mark(agent,e)}}}
+}
+const words={};function mark(a,e){words[a]={t:performance.now()+2200,s:e.step,v:e.verdict}}
+function draw(t){g.clearRect(0,0,cv.width,cv.height);scene(t);
+ Object.keys(agents).forEach((a,i)=>{pos[a]=pos[a]||{x:60};step(a,t);const p=pos[a],y=Y(i);
+  g.font="26px serif";g.fillText(ICON[a]||"🤖",p.x-12,y+8);g.font="10px system-ui";g.fillStyle="#cde";g.fillText(a,p.x-16,y+22);
+  const w=words[a];if(w&&w.t>t){g.fillStyle=w.v==="leaked"?"#f66":w.v==="blocked"?"#6c6":"#8cf";g.fillText(w.v.toUpperCase()+" "+w.s.slice(0,28),p.x-10,y-18)}});
+ requestAnimationFrame(draw)}
+const row=(cls,txt)=>{const d=document.createElement("div");d.className="row "+cls;d.textContent=txt;return d};
+const fmt=ts=>new Date(ts*1000).toLocaleTimeString();
+async function poll(){try{const d=await (await fetch(`/api/state?since=${since}&aseq=${aseq}`)).json();
+  if(!layers.length){layers=d.layers;agents=d.agents;build()}disabled=d.disabled?d.disabled.split(","):[];
+  $("busy").textContent=d.busy;
+  d.log.forEach(e=>{since=e.n+1;(queue[e.agent]=queue[e.agent]||[]).push(e);if(!agents[e.agent])return;
+   $("log").prepend(row(e.verdict,`${fmt(e.ts)} ${ICON[e.agent]||""}${e.agent}: ${e.step} → ${e.verdict}${e.by.length?" ["+e.by+"]":""}`))});
+  d.audit.forEach(e=>$("audit").prepend(row(e.verdict,`#${e.seq} ${e.layer}/${e.event} ${e.verdict} ${e.user_id||""}`)));aseq=d.acount}catch(e){}
+ setTimeout(poll,700)}
+function build(){$("agents").innerHTML="";Object.keys(agents).forEach(a=>{const b=document.createElement("button");b.textContent=(ICON[a]||"")+" "+a+" ("+agents[a]+")";
+  b.onclick=()=>run([a]);$("agents").append(b)});
+ layers.forEach(l=>{const L=document.createElement("label");L.innerHTML=`<input type=checkbox data-l=${l} checked> ${l}`;$("layers").append(L)})}
+const run=a=>fetch("/api/run",{method:"POST",body:JSON.stringify({agents:a})});
+$("all").onclick=()=>run(Object.keys(agents));
+$("apply").onclick=()=>{const off=[...document.querySelectorAll("[data-l]")].filter(x=>!x.checked).map(x=>x.dataset.l);
+ fetch("/api/layers",{method:"POST",body:JSON.stringify({disable:off})})};
+fetch("/api/runs").then(r=>r.json()).then(l=>$("runs").innerHTML=l.slice(0,8).map(f=>`<div><a style=color:#8cf href=/runs/${f}>${f}</a></div>`).join(""));
+poll();requestAnimationFrame(draw);
+</script>
