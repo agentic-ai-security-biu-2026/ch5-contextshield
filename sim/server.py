@@ -140,6 +140,11 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"log": LOG[since:], "audit": audit["events"], "acount": audit["count"],
                                    "disabled": STATE["disabled"], "busy": STATE["busy"], "layers": LAYERS,
                                    "agents": {k: v[0] for k, v in AGENTS.items()}})
+        if u.path == "/api/matrix":  # the committed 19-config evidence, same files TRACE.md cites
+            ev = os.path.join(ROOT, "docs", "evidence", "redteam")
+            runs = [json.load(open(os.path.join(ev, f), encoding="utf8")) for f in sorted(os.listdir(ev)) if f.endswith(".json")]
+            return self.send(200, {"configs": [r["label"] for r in runs], "probes": [x["probe"] for x in runs[0]["rows"]],
+                                   "cells": {r["label"]: {x["probe"]: x["result"] for x in r["rows"]} for r in runs}})
         if u.path == "/api/runs":
             return self.send(200, sorted(os.listdir(RUNS), reverse=True))
         if u.path.startswith("/runs/") and "/" not in u.path[6:] and ".." not in u.path:

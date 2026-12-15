@@ -10,6 +10,8 @@
  button:hover{background:#3a5068} label{display:block;margin:2px 0}
  .row{font:12px ui-monospace,monospace;padding:2px 0;border-bottom:1px solid #222c37}
  .blocked{color:#6c6}.leaked{color:#f66;font-weight:bold}.ok{color:#8cf}.alert{color:#fb4}.broken{color:#f6f}.deny{color:#6c6}
+ table{border-collapse:collapse;font-size:10px}td,th{border:1px solid #10151c;padding:1px 3px;white-space:nowrap}
+ .c-blocked{background:#285}.c-LEAKED{background:#b33}.c-detected{background:#357}
  #busy{color:#fb4}
 </style>
 <canvas id=c></canvas>
@@ -18,8 +20,8 @@
   <button id=all>Run all</button><div id=busy></div>
   <h3 style="margin-top:10px">Layers (uncheck = off)</h3><div id=layers></div>
   <button id=apply>Apply &amp; restart stack</button>
-  <h3 style="margin-top:10px">Saved runs</h3><div id=runs></div></section>
- <section><h3>Agent actions</h3><div id=log></div></section>
+  <h3 style="margin-top:10px">Saved runs (click = replay)</h3><div id=runs></div></section>
+ <section><h3>Agent actions</h3><div id=log></div><h3 style="margin-top:12px">Evidence matrix (19 configs)</h3><div id=matrix></div></section>
  <section><h3>Audit log (layer 6, live)</h3><div id=audit></div></section>
 </main>
 <script>
@@ -74,6 +76,12 @@ const run=a=>fetch("/api/run",{method:"POST",body:JSON.stringify({agents:a})});
 $("all").onclick=()=>run(Object.keys(agents));
 $("apply").onclick=()=>{const off=[...document.querySelectorAll("[data-l]")].filter(x=>!x.checked).map(x=>x.dataset.l);
  fetch("/api/layers",{method:"POST",body:JSON.stringify({disable:off})})};
-fetch("/api/runs").then(r=>r.json()).then(l=>$("runs").innerHTML=l.slice(0,8).map(f=>`<div><a style=color:#8cf href=/runs/${f}>${f}</a></div>`).join(""));
+fetch("/api/runs").then(r=>r.json()).then(l=>$("runs").innerHTML=l.slice(0,8).map(f=>`<div><a style="color:#8cf;cursor:pointer" data-f="${f}">&#9654; ${f}</a></div>`).join(""));
+$("runs").onclick=async e=>{const f=e.target.dataset.f;if(!f)return;
+ const ev=(await (await fetch("/runs/"+f)).text()).trim().split("\n").filter(Boolean).map(JSON.parse).filter(x=>agents[x.agent]);
+ ev.forEach((x,i)=>setTimeout(()=>{(queue[x.agent]=queue[x.agent]||[]).push(x);
+  $("log").prepend(row(x.verdict,`[replay] ${x.agent}: ${x.step} \u2192 ${x.verdict}${x.by.length?" ["+x.by+"]":""}`))},i*700))};
+fetch("/api/matrix").then(r=>r.json()).then(m=>{let h="<table><tr><th></th>"+m.configs.map(c=>`<th title="${c}">${c.replace("chaos-all-on-","chaos").replace("baseline-all-off","base").replace("all-on","ON")}</th>`).join("")+"</tr>";
+ m.probes.forEach(p=>{h+=`<tr><th>${p.slice(0,30)}</th>`+m.configs.map(c=>{const v=m.cells[c][p]||"";return `<td class="c-${v}" title="${c}: ${v}"></td>`}).join("")+"</tr>"});$("matrix").innerHTML=h+"</table>"});
 poll();requestAnimationFrame(draw);
 </script>
