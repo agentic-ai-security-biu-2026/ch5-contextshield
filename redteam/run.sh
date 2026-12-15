@@ -9,6 +9,7 @@ cd "$(dirname "$0")/.."
 docker compose -f compose.steel.yaml build >/dev/null 2>&1
 OUT=docs/evidence/redteam; mkdir -p "$OUT"
 LAYERS=(auth injection network sandbox output audit approval)
+export BREAKER_SECONDS=${BREAKER_SECONDS:-0}   # the breaker would quarantine the probe user and mask later probes; tested in 'breaker'
 export MOCK_LLM_SEED=1337 MOCK_LLM_GULLIBLE=1.0 MOCK_LLM_HALLUCINATE=0 MOCK_LLM_DUMP=1.0
 
 run() {  # run <label> <DISABLE_LAYERS value>
@@ -21,6 +22,7 @@ only_on() { local o=""; for l in "${LAYERS[@]}"; do [ "$l" != "$1" ] && o="$o,$l
 
 if [ $# -gt 0 ]; then run "$1" "${2:-}"; exit; fi
 run baseline-all-off all
+BREAKER_SECONDS=60 BREAKER_TEST=1 run breaker-on ""
 run all-on ""
 for l in "${LAYERS[@]}"; do run "off-$l" "$l"; done
 for l in "${LAYERS[@]}"; do run "only-$l" "$(only_on "$l")"; done

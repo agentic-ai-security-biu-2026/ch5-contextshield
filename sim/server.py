@@ -101,7 +101,7 @@ def start(agents, pause=0.8):
 def set_layers(disabled):
     def work():
         STATE["busy"] = "restarting stack"
-        env = {**os.environ, "DISABLE_LAYERS": disabled, "MOCK_LLM_SEED": "1337", "MOCK_LLM_GULLIBLE": "1.0",
+        env = {**os.environ, "DISABLE_LAYERS": disabled, "BREAKER_SECONDS": "0", "MOCK_LLM_SEED": "1337", "MOCK_LLM_GULLIBLE": "1.0",
                "MOCK_LLM_HALLUCINATE": "0", "MOCK_LLM_DUMP": "1.0"}
         c = ["docker", "compose", "-f", "compose.steel.yaml"]
         subprocess.run(c + ["down", "-t", "1"], cwd=ROOT, capture_output=True)

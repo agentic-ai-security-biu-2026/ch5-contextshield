@@ -12,6 +12,7 @@ x-env: &env
   BACKEND_TOKEN: ${BACKEND_TOKEN:-dev-backend-token}
   APPROVAL_SERVICE_TOKEN: ${APPROVAL_SERVICE_TOKEN:-dev-approval-svc}
   APPROVER_TOKEN: ${APPROVER_TOKEN:-dev-human-approver}
+  BREAKER_SECONDS: ${BREAKER_SECONDS:-60}   # circuit breaker: quarantine an identity after a denial burst (0 = off)
 
 x-svc: &svc
   image: steel-svc:local   # built once by input-guard (below); every sub-agent runs the same image
