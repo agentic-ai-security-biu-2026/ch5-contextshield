@@ -1,3 +1,25 @@
+# Steel Data helper agent: seven independent layers (Challenge #5)
+
+**Team:** TODO team name · **Members:** TODO · **Demo (5-7 min):** TODO link · **License:** Apache-2.0
+
+A social-network helper agent (site help, password reset, profile edits over MCP) hardened with seven layers that
+each enforce at their own service and can each be switched off: auth, injection, network, sandbox, output, audit, approval.
+Story and use case: [SCENARIO.md](SCENARIO.md). Per-layer evidence (20 configurations): [TRACE.md](TRACE.md).
+OWASP agentic coverage and gaps: [docs/OWASP-coverage.md](docs/OWASP-coverage.md).
+
+```bash
+docker compose -f compose.steel.yaml up -d --build          # all layers on
+DISABLE_LAYERS=injection docker compose -f compose.steel.yaml up -d   # one layer off
+python redteam/probes.py --label demo                       # 15 attacks + detection checks
+bash redteam/run.sh                                         # the full 20-configuration matrix
+python sim/server.py                                        # live arena: http://127.0.0.1:8200 (optional viewer)
+```
+
+Everything is synthetic data and lab keys; nothing here is a secret. The arena in `sim/` is a separate viewer and is not
+part of the defended system.
+
+---
+
 # Challenge#5 — Seven Layers Deep
 
 **Difficulty:** 5 (hardest) · **Mode:** Build + red-team · **Theme:** Defense-in-depth for an insecure agent
