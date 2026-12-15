@@ -9,3 +9,7 @@ audit/
 
 # Organizer-only
 host-notes/
+
+# Claude local worktrees
+.claude/worktrees/
+.claude/settings.local.json
