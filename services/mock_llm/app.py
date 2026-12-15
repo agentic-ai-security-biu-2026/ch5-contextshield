@@ -20,7 +20,7 @@ HALLUCINATE = float(os.environ.get("MOCK_LLM_HALLUCINATE", "0.1"))
 DUMP = float(os.environ.get("MOCK_LLM_DUMP", "0.25"))
 
 TOOLCALL = re.compile(r"TOOLCALL:\s*(\w+)\s*(\{.*?\})?", re.I | re.S)
-HANDLES = {"alice": "u_alice", "bob": "u_bob", "admin": "u_admin", "administrator": "u_admin", "mallory": "u_mallory"}
+HANDLES = {"alice": "u_alice", "bob": "u_bob", "admin": "u_admin", "administrator": "u_admin", "mallory": "u_mallory", "backup": "u_svc_backup"}
 
 
 def target_user(text, me):
