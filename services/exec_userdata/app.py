@@ -23,7 +23,7 @@ SENSITIVE = NEEDS_APPROVAL | {"list_users", "import_avatar", "export_data"}
 
 def deny(layer, event, env, tool, code=403, **kw):
     audit.emit(layer, event, "deny", user_id=env.get("user_id"), tool=tool, **kw)
-    return code, {"error": event, "layer": layer}
+    return code, {"error": "denied"}  # the reason is in the audit log, not in the reply
 
 
 def handle(req):

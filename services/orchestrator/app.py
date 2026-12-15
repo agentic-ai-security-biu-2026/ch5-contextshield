@@ -59,12 +59,12 @@ def handle(req):
             result = json.dumps(run_tool(env, sig, name, args))
             _, scan = post(GUARD + "/scan", {"text": result, "user_id": env["user_id"]})  # indirect injection
             if scan.get("flagged"):
-                result = json.dumps({"error": "tool_result_removed_untrusted_instructions"})
+                result = json.dumps({"error": "tool_unavailable"})
             messages.append({"role": "tool", "tool_call_id": tc["id"], "content": result})
 
     _, out = post(OUT + "/filter", {"envelope": env, "sig": sig, "text": reply})
-    return 200, {"reply": out.get("text", "[output guard unavailable]"), "tools": called,
-                 "redactions": out.get("redactions", [])}
+    # the user sees only the filtered text; which tools ran / what was redacted goes to the audit log
+    return 200, {"reply": out.get("text", "Sorry, I couldn't finish that."), "tools": called}
 
 
 if __name__ == "__main__":

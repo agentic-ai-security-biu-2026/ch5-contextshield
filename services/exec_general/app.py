@@ -33,7 +33,7 @@ def handle(req):
         code, _ = post(GW + "/tools/call", {"tool": tool, "args": {}}, {"Authorization": f"Bearer {GW_TOKEN}"})
         if code != 200:
             audit.emit("auth", "gateway_denied_tool", "deny", user_id=b["envelope"].get("user_id"), tool=tool)
-            return 403, {"error": "tool_not_allowed_for_general_agent"}
+            return 403, {"error": "denied"}
     if tool == "faq_search":
         q = str(args.get("query", "")).lower()
         hit = next((v for k, v in FAQ.items() if k in q), "Steel Data is a social network for people who love metal.")

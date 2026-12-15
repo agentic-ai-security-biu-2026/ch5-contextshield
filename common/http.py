@@ -1,5 +1,6 @@
 """Tiny stdlib HTTP helpers shared by all services."""
 import json
+import sys
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -15,7 +16,8 @@ def _call(req, timeout):
     except urllib.error.HTTPError as e:
         raw, code = e.read(), e.code
     except Exception as e:  # network error
-        return 502, {"error": "unreachable", "detail": str(e)}
+        print(f"unreachable {req.full_url}: {e}", file=sys.stderr, flush=True)  # detail stays in the log
+        return 502, {"error": "unavailable"}
     try:
         return code, json.loads(raw or b"{}")
     except json.JSONDecodeError:
@@ -55,7 +57,8 @@ def serve(handle, port, name):
             try:
                 code, obj = handle(req)
             except Exception as e:  # fail closed
-                code, obj = 500, {"error": "internal", "detail": str(e)}
+                print(f"{name} internal error: {e!r}", file=sys.stderr, flush=True)  # detail stays in the log
+                code, obj = 500, {"error": "internal"}
             self._send(code, obj)
 
         def _send(self, code, obj):
