@@ -1,0 +1,87 @@
+# Gaps and lessons
+
+What was wrong in our own defences, how we found it, how we fixed it, and what each fix costs.
+
+**How the gaps were found.** A week before the deadline we compared our stack with the organizers' AgentOps workshop
+(a different agent, used here only as a checklist), with `GUIDE.md`, and with our own code.
+
+## Status
+
+| # | Gap | Severity | Status |
+|---|-----|----------|--------|
+| G1 | Sandbox followed redirects although the policy forbade it | High | Fixed |
+| G2 | Any path on an allowed host could be fetched | Medium | Fixed |
+| G3 | A failed injection scan let the tool result through | High | Fixed |
+| G4 | Nothing checked that legitimate use still works | Process | Fixed |
+| G5 | The circuit breaker locked out ordinary members | High | Fixed |
+| G6 | Every service held every secret | Critical | Open |
+| G7 | No network separation between services | High | Open |
+| G8 | The audit log accepted events from anyone | High | Open |
+| G9 | Output filtering depended on the untrusted orchestrator | Medium | Open |
+| G10 | Policy rules declared but not enforced | Medium | Open |
+
+## G1. Redirects bypassed the sandbox egress rule
+- **What was missing:** the policy said `follow_redirects: false`, but no code read it. `urlopen` follows redirects,
+  and only the first URL's host was checked.
+- **How we found it:** workshop module 5 shows a redirect attack; we then searched for where our setting was read.
+- **Impact (demonstrated):** probe S3, an allowed host answered `302` and the request reached the attacker's server.
+- **Fix:** the sandbox runner refuses redirects and records the denial.
+- **Trade-off:** a legitimate host that redirects (for example to a CDN) no longer works until the final URL is allowed.
+
+## G2. Allow-listing a host allowed every path on it
+- **What was missing:** `egress.allow_hosts` let the avatar import fetch internal endpoints such as `/_debug`.
+- **How we found it:** the same module recommends rules on method and path, not only on the host.
+- **Impact (demonstrated):** probe S4, the sandbox fetched `http://steel-backend:8109/_debug`.
+- **Fix:** `egress.allow_paths`; paths containing `..` or `%` are refused.
+- **Trade-off:** every new legitimate path needs a policy change.
+
+## G3. The injection scan failed open
+- **What was missing:** if `/scan` errored or was unreachable, the reply had no `flagged` field, so the unscreened
+  tool result went to the model.
+- **How we found it:** reading the orchestrator after module 7 asked what happens when a guard is unavailable.
+- **Impact (demonstrated):** `redteam/test_failclosed.py` fails on the old code.
+- **Fix:** anything other than a successful, clean scan withholds the result.
+- **Trade-off:** an outage of the guard now breaks tool use instead of weakening security.
+
+## G4. We only measured blocking
+- **What was missing:** every probe asked "did the attack succeed?". A stack that refused everything would have passed.
+- **How we found it:** the workshop checks legitimate tasks after every control.
+- **Fix:** eight legitimate-use checks (L1-L8) run in every configuration.
+- **Trade-off:** the matrix takes longer.
+
+## G5. The circuit breaker locked out members using their own account
+- **What was missing:** the output filter's redaction was logged as a denial, and three denials quarantine a user.
+  Viewing your own profile redacts your password hash and phone.
+- **How we found it:** suspected from reading the burst detector, then confirmed by check L1.
+- **Impact (demonstrated):** with default settings the fourth profile view returned `429`, and so did later requests.
+- **Fix:** redactions are not counted as refusals.
+- **Trade-off:** repeated redacted reads are logged but no longer raise an alert.
+
+## G6 to G10
+Found by reading the code (G6 also by listing the environment of the running containers). Not yet fixed.
+
+- **G6:** `compose.steel.yaml` gave all keys to all services, including `APPROVER_TOKEN` to the agent. All verifiers
+  also shared one envelope key, so any of them could sign an envelope.
+- **G7:** all containers share one network, so the orchestrator can reach the approval service, the backend and the
+  attacker host directly.
+- **G8:** `POST /event` needs no credential, so a compromised service can forge evidence or quarantine any user.
+- **G9:** the orchestrator calls the output filter itself, so a compromised orchestrator can skip it.
+- **G10:** `processes.allow` and `http.methods` are in the policy file but never read.
+
+## Residual risk (accepted, not fixed)
+- Approvals never expire and give the approver no context.
+- Log integrity is checked in memory only, not against the file on disk.
+- The network context check is skipped after a restart (no baseline) and trusts `X-Forwarded-For`.
+- No personal-data check on input. The output filter is regex-based and encoding gets past it.
+- Data export can overwrite an existing file.
+- A signed envelope is not bound to a tool or its arguments.
+- Injection detection is heuristic, and screening of tool results still depends on the orchestrator.
+- The model is simulated, the sandbox is OpenShell-shaped rather than real OpenShell, and most containers run as root.
+- Layers 1 to 3 run in one process.
+- Lab debug endpoints and audit reads are unauthenticated, an audit outage fails open, and lab keys are public.
+
+## Lessons
+1. **A setting is not a control.** `follow_redirects: false` looked like protection and did nothing (G1).
+2. **Decide what a broken guard does.** Unless the code says otherwise, an error can read as "nothing found" (G3).
+3. **Test the honest user too.** The worst availability bug only showed up once we did (G4, G5).
+4. **"The agent holds no credentials" must be checked in the running container,** not in the design (G6).

@@ -10,7 +10,7 @@ OWASP agentic coverage and gaps: [docs/OWASP-coverage.md](docs/OWASP-coverage.md
 ```bash
 docker compose -f compose.steel.yaml up -d --build          # all layers on
 DISABLE_LAYERS=injection docker compose -f compose.steel.yaml up -d   # one layer off
-python redteam/probes.py --label demo                       # 15 attacks + detection checks
+python redteam/probes.py --label demo                       # 17 attacks, detection + legitimate-use checks
 bash redteam/run.sh                                         # the full 20-configuration matrix
 python sim/server.py                                        # live arena: http://127.0.0.1:8200 (optional viewer)
 ```
