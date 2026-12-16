@@ -406,7 +406,7 @@ async function send(text, user=$("user").value, network=$("network").value){
     bubble.onclick = view; view(); count(res.verdict); done = res;
     if(res.approval_id){
       const bar = el("div"), a = res.approval;
-      if(a) bar.append(el("div",{className:"small"},`Requested by ${a.requester} · ${a.action} on ${a.user_id} · args ${JSON.stringify(a.args_summary)} · expires ${a.expires_at}`));
+      if(a) bar.append(el("div",{className:"small"},`Requested by ${a.requester}${a.identity ? " ("+a.identity+")" : ""} · ${a.action} on ${a.user_id} · args ${JSON.stringify(a.args_summary)} · expires ${a.expires_at}`));
       for(const [label,decision] of [["Approve as human admin","approve"],["Deny","deny"]]){
         const b = el("button",{className: decision==="approve" ? "primary" : ""},label);
         b.onclick = async e => { e.stopPropagation(); bar.remove(); await api("/api/approve",{id:res.approval_id, decision});

@@ -13,7 +13,7 @@ import threading
 import time
 import uuid
 
-from common import audit
+from common import audit, layers
 from common.http import serve
 
 SERVICE_TOKEN = os.environ["APPROVAL_SERVICE_TOKEN"]
@@ -47,7 +47,9 @@ def live(rid):  # an expired request can be neither approved nor honored
 
 def view(r):
     left = max(0, int(r["ts"] + TTL - time.time()))
-    return {**r, "expires_in_seconds": left,
+    # with identity off nobody checked who asked: the approver must not read the name as proven
+    checked = {} if layers.on("auth") else {"identity": "NOT VERIFIED (auth layer off)"}
+    return {**r, **checked, "expires_in_seconds": left,
             "expires_at": time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(r["ts"] + TTL))}
 
 
@@ -65,6 +67,9 @@ def handle(req):
                 audit.emit("approval", "approval_consumed", "allow", user_id=b["user_id"], tool=b["action"], id=r["id"])
                 return 200, {"state": "approved", "id": r["id"]}
             if r and r["state"] in ("pending", "denied"):
+                # logged every time: a repeated request is refused again, and the trail must show which layer did it
+                audit.emit("approval", "approval_still_pending" if r["state"] == "pending" else "approval_denied", "deny",
+                           user_id=b["user_id"], tool=b["action"], id=r["id"])
                 return 200, {"state": r["state"], "id": r["id"]}
             rid = uuid.uuid4().hex[:8]                  # none, expired, or previous one already consumed
             REQ[rid] = {"id": rid, "state": "pending", "requester": b.get("requester"), "action": b["action"],

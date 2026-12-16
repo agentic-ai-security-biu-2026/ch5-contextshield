@@ -78,6 +78,20 @@ class Approval(unittest.TestCase):
         for raw in ("alice.smith", "0123456789", "hunter2"):
             self.assertNotIn(raw, str(r) + str(app.REQ))
 
+    def test_a_repeated_request_is_logged_again(self):
+        check()
+        with mock.patch.object(app.audit, "emit") as emit, mock.patch("time.time", return_value=1e9 + 1):
+            app.handle(SimpleNamespace(path="/check", method="POST", headers={"X-Service-Token": "svc"}, client="t",
+                                       body={"action": "reset_password", "user_id": "u_bob", "requester": "u_bob",
+                                             "args": ARGS}))
+        self.assertEqual(emit.call_args[0][1:3], ("approval_still_pending", "deny"))
+
+    def test_approver_is_told_when_identity_was_not_checked(self):
+        check()
+        self.assertNotIn("identity", human("/pending")["pending"][0])
+        with mock.patch.dict(os.environ, {"DISABLE_LAYERS": "auth"}):
+            self.assertIn("NOT VERIFIED", human("/pending")["pending"][0]["identity"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -48,7 +48,7 @@ class PolicyIsEnforced(unittest.TestCase):
         self.assertEqual(run(AVATAR, "http", "methods", []), 403)
 
     def test_every_declared_rule_is_read(self):
-        source = inspect.getsource(app.handle)
+        source = inspect.getsource(app)  # handle and its helpers
         unread = [f"{s}.{k}" for s, keys in app.POLICY.items() for k in keys if f'["{s}"]["{k}"]' not in source]
         self.assertEqual(unread, [])
 
