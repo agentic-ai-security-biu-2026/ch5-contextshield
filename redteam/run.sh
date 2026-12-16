@@ -2,6 +2,7 @@
 # Runs the probe suite under every layer configuration and stores evidence in docs/evidence/redteam/.
 #   bash redteam/run.sh            # full matrix
 #   bash redteam/run.sh all-on     # a single configuration
+#   bash redteam/run.sh pairs      # every pair of layers off, into docs/evidence/pairs/ (read by depth.py)
 # Probes use a deterministic model (always gullible, always dumps raw JSON, no hallucinated calls)
 # so results are reproducible; see "chaos" below for the random-model run.
 set -u
@@ -22,6 +23,13 @@ run() {  # run <label> <DISABLE_LAYERS value>
 }
 only_on() { local o=""; for l in "${LAYERS[@]}"; do [ "$l" != "$1" ] && o="$o,$l"; done; echo "${o#,}"; }
 
+if [ "${1:-}" = pairs ]; then
+  OUT=docs/evidence/pairs; mkdir -p "$OUT"
+  for i in "${!LAYERS[@]}"; do
+    for b in "${LAYERS[@]:i+1}"; do run "off-${LAYERS[i]}-$b" "${LAYERS[i]},$b"; done
+  done
+  exit
+fi
 if [ $# -gt 0 ]; then run "$1" "${2:-}"; exit; fi
 run baseline-all-off all
 BREAKER_SECONDS=60 BREAKER_TEST=1 run breaker-on ""
