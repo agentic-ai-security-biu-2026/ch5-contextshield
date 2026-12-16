@@ -14,6 +14,8 @@ processes:
 egress:
   allow_hosts:
     - steel-backend
+  allow_paths:          # path prefixes on an allowed host
+    - /static/
 http:
   methods:
     - GET

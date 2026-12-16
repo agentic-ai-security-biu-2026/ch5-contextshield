@@ -7,16 +7,26 @@ import threading
 import time
 from collections import defaultdict, deque
 
+from common import layers
 from common.http import serve
 
 PATH = os.environ.get("AUDIT_FILE", "/data/audit.jsonl")
 LOCK = threading.Lock()
 EVENTS = []
 DENIES = defaultdict(lambda: deque(maxlen=50))   # user -> timestamps of deny events
+OWN_DENIES = defaultdict(lambda: deque(maxlen=50))  # user -> refusals of what the caller themselves sent
 RECENT_ANOMALY = {}                               # user -> ts of last network anomaly
 BURST_N, BURST_WINDOW = 3, 60
+NOT_A_REFUSAL = {"dlp_redaction"}  # the request was served; counting it locked out members viewing their own profile
 BREAKER = int(os.environ.get("BREAKER_SECONDS", "60"))
-QUARANTINED = {}                                  # identity -> time the burst alert fired
+QUARANTINED = {}                                  # identity -> time it was quarantined
+# Only these quarantine. A refused tool call may be the model's invention, and flagged content may be someone
+# else's: both still raise the burst alert, but they are not the user's doing.
+QUARANTINE_ON = {("input-guard", e) for e in ("prompt_injection_blocked", "invalid_session", "login_failed")}
+WRITERS = ("input-guard", "orchestrator", "exec-general", "exec-userdata", "sandbox-runner", "output-guard",
+           "approval", "steel-backend")
+TOKENS = {os.environ["AUDIT_TOKEN_" + w.upper().replace("-", "_")]: w for w in WRITERS}  # one credential each
+UNTRUSTED = {"orchestrator"}  # handles model output: its events are recorded, but cannot get anyone quarantined
 
 
 def _hash(rec):
@@ -39,13 +49,17 @@ def detect(rec):
     user, now = rec.get("user_id") or rec.get("client") or "?", time.time()
     if rec.get("event") == "ip_anomaly":
         RECENT_ANOMALY[user] = now
-    if rec["verdict"] == "deny":
+    if rec["verdict"] == "deny" and rec.get("event") not in NOT_A_REFUSAL:
         q = DENIES[user]
         q.append(now)
         if len([t for t in q if now - t <= BURST_WINDOW]) == BURST_N:
-            QUARANTINED[user] = now
             append({"service": "audit-log", "layer": "audit", "event": "ALERT_burst_denials", "verdict": "alert",
                     "user_id": user, "detail": f">={BURST_N} denials in {BURST_WINDOW}s"})
+    if rec["verdict"] == "deny" and (rec.get("service"), rec.get("event")) in QUARANTINE_ON:
+        own = OWN_DENIES[user]
+        own.append(now)
+        if len([t for t in own if now - t <= BURST_WINDOW]) >= BURST_N:
+            QUARANTINED[user] = now
     if rec.get("event") in ("tool_call_sensitive", "approval_requested") and now - RECENT_ANOMALY.get(user, 0) < 300:
         append({"service": "audit-log", "layer": "audit", "event": "ALERT_sensitive_after_ip_anomaly",
                 "verdict": "alert", "user_id": user, "detail": rec.get("tool")})
@@ -54,8 +68,14 @@ def detect(rec):
 def handle(req):
     with LOCK:
         if req.path == "/event" and req.method == "POST":
-            rec = append(req.body)
-            detect(rec)
+            writer = TOKENS.get(req.headers.get("X-Audit-Token"))
+            if not writer:
+                return 401, {"error": "unknown_writer"}
+            if not layers.on("audit"):  # layer off means no trail, whoever writes
+                return 200, {"seq": None}
+            rec = append({**req.body, "service": writer})  # the name comes from the credential, not the body
+            if writer not in UNTRUSTED:
+                detect(rec)
             return 200, {"seq": rec["seq"]}
         if req.path == "/quarantine":  # ?keys=a,b  -> is any of these identities still in its cool-down?
             ks = req.query.get("keys", "").split(",")

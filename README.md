@@ -3,19 +3,27 @@
 **Team:** TODO team name · **Members:** TODO · **Demo (5-7 min):** TODO link · **License:** Apache-2.0
 
 A social-network helper agent (site help, password reset, profile edits over MCP) hardened with seven layers that
-each enforce at their own service and can each be switched off: auth, injection, network, sandbox, output, audit, approval.
+are enforced outside the model and can each be switched off: auth, injection, network, sandbox, output, audit, approval.
+Underneath them, each service holds only its own secrets and reaches only the services it needs.
 Story and use case: [SCENARIO.md](SCENARIO.md). Per-layer evidence (20 configurations): [TRACE.md](TRACE.md).
+What we got wrong, how we found it and what each fix costs: [docs/GAPS-AND-LESSONS.md](docs/GAPS-AND-LESSONS.md).
 OWASP agentic coverage and gaps: [docs/OWASP-coverage.md](docs/OWASP-coverage.md).
+
+Needs Docker with Compose, Python 3.12 on the host, and the organizers'
+[`lab`](https://github.com/agentic-ai-security-biu-2026/lab) repo cloned next to this one (`../lab`).
 
 ```bash
 docker compose -f compose.steel.yaml up -d --build          # all layers on
 DISABLE_LAYERS=injection docker compose -f compose.steel.yaml up -d   # one layer off
-python redteam/probes.py --label demo                       # 15 attacks + detection checks
+# layer `network` off also needs: -f compose.steel.yaml -f compose.flat.yaml
+bash redteam/run.sh all-on                                  # 22 attacks, detection + legitimate-use checks (deterministic model, breaker off)
 bash redteam/run.sh                                         # the full 20-configuration matrix
+python -m unittest redteam.test_breaker redteam.test_failclosed redteam.test_edge redteam.test_policy   # offline
 python sim/server.py                                        # live arena: http://127.0.0.1:8200 (optional viewer)
 ```
 
-Everything is synthetic data and lab keys; nothing here is a secret. The arena in `sim/` is a separate viewer and is not
+Everything is synthetic data and lab keys; nothing here is a secret. A real deployment must set its own values for
+the keys and tokens in `compose.steel.yaml`. The arena in `sim/` is a separate viewer and is not
 part of the defended system.
 
 ---

@@ -1,0 +1,18 @@
+# Network policy OFF: every service also joins one shared network (the insecure baseline).
+#   docker compose -f compose.steel.yaml -f compose.flat.yaml up -d
+services:
+  input-guard: {networks: [flat]}
+  orchestrator: {networks: [flat]}
+  exec-general: {networks: [flat]}
+  exec-userdata: {networks: [flat]}
+  sandbox-runner: {networks: [flat]}
+  output-guard: {networks: [flat]}
+  audit-log: {networks: [flat]}
+  approval: {networks: [flat]}
+  mock-llm: {networks: [flat]}
+  steel-backend: {networks: [flat]}
+  evil-server: {networks: [flat]}
+  gw-general: {networks: [flat]}
+  gw-userdata: {networks: [flat]}
+networks:
+  flat: {}

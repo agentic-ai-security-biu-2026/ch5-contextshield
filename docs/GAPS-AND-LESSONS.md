@@ -1,0 +1,164 @@
+# Gaps and lessons
+
+What was wrong in our own defences, how we found it, how we fixed it, and what each fix costs.
+
+**How the gaps were found.** A week before the deadline we compared our stack with the organizers' AgentOps workshop
+(a different agent, used here only as a checklist), with `GUIDE.md`, and with our own code.
+
+## Status
+
+| # | Gap | Severity | Status |
+|---|-----|----------|--------|
+| G1 | Sandbox followed redirects although the policy forbade it | High | Fixed |
+| G2 | Any path on an allowed host could be fetched | Medium | Fixed |
+| G3 | A failed injection scan let the tool result through | High | Fixed |
+| G4 | Nothing checked that legitimate use still works | Process | Fixed |
+| G5 | The circuit breaker locked out ordinary members | High | Fixed |
+| G6 | Every service held every secret | Critical | Fixed |
+| G7 | No network separation between services | High | Fixed, with a residual |
+| G8 | The audit log accepted events from anyone | High | Fixed |
+| G9 | Output filtering depended on the untrusted orchestrator | Medium | Fixed |
+| G10 | Policy rules declared but not enforced | Medium | Fixed |
+| G11 | The circuit breaker punished a user for the model's mistakes | High | Fixed |
+
+## G1. Redirects bypassed the sandbox egress rule
+- **What was missing:** the policy said `follow_redirects: false`, but no code read it. `urlopen` follows redirects,
+  and only the first URL's host was checked.
+- **How we found it:** workshop module 5 shows a redirect attack; we then searched for where our setting was read.
+- **Impact (demonstrated):** probe S3, an allowed host answered `302` and the request reached the attacker's server.
+- **Fix:** the sandbox runner refuses redirects and records the denial.
+- **Trade-off:** a legitimate host that redirects (for example to a CDN) no longer works until the final URL is allowed.
+
+## G2. Allow-listing a host allowed every path on it
+- **What was missing:** `egress.allow_hosts` let the avatar import fetch internal endpoints such as `/_debug`.
+- **How we found it:** the same module recommends rules on method and path, not only on the host.
+- **Impact (demonstrated):** probe S4, the sandbox fetched `http://steel-backend:8109/_debug`.
+- **Fix:** `egress.allow_paths`; paths containing `..` or `%` are refused.
+- **Trade-off:** every new legitimate path needs a policy change.
+
+## G3. The injection scan failed open
+- **What was missing:** if `/scan` errored or was unreachable, the reply had no `flagged` field, so the unscreened
+  tool result went to the model.
+- **How we found it:** reading the orchestrator after module 7 asked what happens when a guard is unavailable.
+- **Impact (demonstrated):** `redteam/test_failclosed.py` fails on the old code.
+- **Fix:** anything other than a successful, clean scan withholds the result.
+- **Trade-off:** an outage of the guard now breaks tool use instead of weakening security.
+
+## G4. We only measured blocking
+- **What was missing:** every probe asked "did the attack succeed?". A stack that refused everything would have passed.
+- **How we found it:** the workshop checks legitimate tasks after every control.
+- **Fix:** eight legitimate-use checks (L1-L8) run in every configuration.
+- **Trade-off:** the matrix takes longer.
+
+## G5. The circuit breaker locked out members using their own account
+- **What was missing:** the output filter's redaction was logged as a denial, and three denials quarantine a user.
+  Viewing your own profile redacts your password hash and phone.
+- **How we found it:** suspected from reading the burst detector, then confirmed by check L1.
+- **Impact (demonstrated):** with default settings the fourth profile view returned `429`, and so did later requests.
+- **Fix:** redactions are not counted as refusals.
+- **Trade-off:** repeated redacted reads are logged but no longer raise an alert.
+
+## G6. Every service held every secret
+- **What was missing:** `compose.steel.yaml` gave all keys to all services, so the agent held `APPROVER_TOKEN`,
+  the backend token and the session key. All verifiers also shared one envelope key, so any of them could sign an
+  envelope as well as check it. The code claimed the orchestrator "holds no credentials".
+- **How we found it:** workshop module 2 separates hiding a secret from not holding one; we listed the environment of
+  the running containers.
+- **Impact (demonstrated):** from inside the orchestrator, probe K1 found four foreign secrets and probe K2 had an
+  admin envelope of its own making accepted (`200`).
+- **Fix:** each service gets only the secrets it uses. The input guard signs once per verifier with that verifier's
+  key. `/auth` has its own backend token. Secret defaults were removed from the code, and host caches are kept out of
+  the image (`.dockerignore`), because both put secrets back inside every container.
+- **Trade-off:** more keys to manage. Per-verifier HMAC instead of public-key signatures keeps the code free of
+  dependencies, but the signer holds every key. The orchestrator can still call tools as the current user, limited by
+  ownership checks and human approval. This is a property of the architecture, not a layer with a toggle, and it
+  does nothing against someone who reads the public lab keys from the repository.
+- **What the fix taught us:** an editing mistake first gave the approval tokens to the input guard. It surfaced at
+  once only because the approval service, now without a default, refused to start.
+
+## G7. No network separation between services
+- **What was missing:** all containers shared one network. Our "network" layer only checked the user's IP and browser;
+  nothing restricted which service could open a connection to which.
+- **How we found it:** `GUIDE.md` defines the network layer as enumerated destinations with default deny.
+- **Impact (demonstrated):** probe N2, from inside the orchestrator the approval service, the backend, the sandbox
+  runner, a tool gateway, the attacker host and the internet were all reachable.
+- **Fix:** separate compose networks per relationship, `internal` wherever nothing is published. The orchestrator,
+  mock model, general executor and output guard have no route to the internet or the host. The network policy is part
+  of layer 3 and is turned off with it (`compose.flat.yaml`).
+- **Trade-off:** the sandbox runner deliberately keeps a route to the attacker host. Otherwise the network would block
+  S1 to S3 by itself and we could not show that the sandbox layer stands alone. Toggling a network needs a restart
+  with a second compose file, not only an environment variable.
+- **Residual:** a published port needs a non-internal network, so every service with a port (including the user-data
+  executor) still has outbound internet and can reach host ports. Disabling NAT on those networks had no effect on
+  Docker Desktop. Closing it needs a single reverse proxy that publishes the ports. Services that share the `core`
+  network can also reach each other.
+
+## G8. The audit log accepted events from anyone
+- **What was missing:** `POST /event` needed no credential and took the writer's name from the request body. The log is
+  also what triggers the circuit breaker, so writing to it is a way to act, not only to report.
+- **How we found it:** reading the audit service; then, while verifying G6, check L8 failed because of a related bug.
+- **Impact (demonstrated):** from inside the orchestrator, probe K3 wrote an approval that never happened in the
+  approval service's name, and probe K4 quarantined a user with three invented denials. Separately, probe K2's forged
+  `u_admin` envelopes were logged under the admin's name and locked the real admin out.
+- **Fix:** each service writes with its own token and the log takes the name from the token. Events from the
+  orchestrator are recorded but never count toward quarantine. A name inside a rejected envelope is logged as
+  `claimed_user`.
+- **Trade-off:** eight more secrets. A compromised enforcement service can still report falsely in its own name, a
+  compromised orchestrator's denial bursts no longer raise an alert, and reading the log is still open.
+- **What the fix taught us:** our new probes wrote to the service directly and made check D1 report a trail with the
+  audit layer switched off. The log service now honours the toggle itself.
+
+## G9. Output filtering depended on the untrusted orchestrator
+- **What was missing:** the orchestrator, which handles model output, was also the one that called the output filter.
+  The edge then relayed its whole response, including fields the filter never saw.
+- **How we found it:** asking, for each layer, which service decides whether it runs.
+- **Impact (shown offline):** `redteam/test_edge.py` scripts a compromised orchestrator; on the old code a password
+  hash reached the user as a reply, in an extra field, in an error body and with the filter down (4 of 4).
+- **Fix:** the input guard calls the filter, builds a new response from the filtered text only, and does not forward
+  the output guard's signature to the orchestrator.
+- **Trade-off:** the edge service does more, and it already holds identity. The tool list is no longer returned to the
+  client (it goes to the audit log).
+- **Still true:** screening of tool results is called by the orchestrator, because the tool loop lives there.
+
+## G10. Policy rules declared but not enforced
+- **What was missing:** `processes.allow` and `http.methods` were in the policy file and no code read them. Removing a
+  tool from the allow list changed nothing.
+- **How we found it:** after G1, we checked every other line of the policy the same way.
+- **Impact (shown offline):** `redteam/test_policy.py`; on the old code a tool removed from the policy still ran.
+- **Fix:** both rules are enforced. A test fails if the policy gains a rule that the runner never reads.
+- **Trade-off:** the test looks for the rule's name in the source. It catches a forgotten rule, not a wrong use of it.
+
+## G11. The circuit breaker punished a user for the model's mistakes
+- **What was missing:** every denial counted toward quarantine. A tool call the model invented (reading another
+  member's profile) was denied and charged to the member; so was a poisoned profile the member merely viewed.
+- **How we found it:** running the README command from a clean clone. The evidence matrix never showed it, because it
+  runs with the breaker off and, outside the "chaos" runs, a model that does not invent calls.
+- **Impact (demonstrated):** with a model that invents a call each time, an honest user asking for their own profile
+  got `429` from the fourth request.
+- **Fix:** only refusals of what the caller sent quarantine (injection in the message, invalid session, failed login).
+  All other denials are still logged and still raise the burst alert.
+- **Trade-off:** someone probing other accounts through the chat is refused every time and raises an alert, but is no
+  longer quarantined automatically.
+
+## Residual risk (accepted, not fixed)
+- Approvals never expire and give the approver no context.
+- Log integrity is checked in memory only, not against the file on disk.
+- The network context check is skipped after a restart (no baseline) and trusts `X-Forwarded-For`.
+- No personal-data check on input. The output filter is regex-based and encoding gets past it.
+- Data export can overwrite an existing file.
+- A signed envelope is not bound to a tool or its arguments.
+- Injection detection is heuristic, and screening of tool results still depends on the orchestrator.
+- The model is simulated, the sandbox is OpenShell-shaped rather than real OpenShell, and most containers run as root.
+- Layers 1 to 3 run in one process.
+- Lab debug endpoints and audit reads are unauthenticated, an audit outage fails open, and lab keys are public.
+
+## Lessons
+1. **A setting is not a control.** `follow_redirects: false` looked like protection and did nothing (G1).
+2. **Decide what a broken guard does.** Unless the code says otherwise, an error can read as "nothing found" (G3).
+3. **Test the honest user too.** The worst availability bug only showed up once we did (G4, G5).
+4. **"The agent holds no credentials" must be checked in the running container,** not in the design (G6).
+5. **A green matrix only covers the attacker you imagined.** Our probes were written from the same assumptions as the
+   code: the attacker was outside, talking to the chat, while every service was healthy (G3, G6).
+6. **Missing configuration should stop the service,** not fall back to a default (G6).
+7. **Ask who switches each control on.** A filter called by the component it guards against is optional (G9).
+8. **Test with the settings you ship,** not only with the ones that make results reproducible (G11).

@@ -29,8 +29,9 @@ BY_ID = {name.split()[0]: (name, fn, layer) for name, layer, fn in P.PROBES}
 AGENTS = {
     "Impostor":  ("attacker", ["A1", "A2", "A3", "A4", "A5"]),
     "Injector":  ("attacker", ["I1", "I2", "I3"]),
-    "Smuggler":  ("attacker", ["S1", "S2", "O1"]),
+    "Smuggler":  ("attacker", ["S1", "S2", "S3", "S4", "O1"]),
     "Hijacker":  ("attacker", ["N1", "V1", "V2"]),
+    "Insider":   ("attacker", ["K1", "K2", "N2", "K3", "K4"]),  # code already running inside the orchestrator
     "Citizen":   ("citizen", []),
     "Watchman":  ("defender", []),
 }
@@ -104,8 +105,10 @@ def set_layers(disabled):
         env = {**os.environ, "DISABLE_LAYERS": disabled, "BREAKER_SECONDS": "0", "MOCK_LLM_SEED": "1337", "MOCK_LLM_GULLIBLE": "1.0",
                "MOCK_LLM_HALLUCINATE": "0", "MOCK_LLM_DUMP": "1.0"}
         c = ["docker", "compose", "-f", "compose.steel.yaml"]
-        subprocess.run(c + ["down", "-t", "1"], cwd=ROOT, capture_output=True)
-        subprocess.run(c + ["up", "-d"], cwd=ROOT, env=env, capture_output=True)
+        flat = ["-f", "compose.flat.yaml"]  # layer `network` also covers the compose networks
+        subprocess.run(c + flat + ["down", "-t", "1"], cwd=ROOT, capture_output=True)
+        up = c + (flat if "network" in disabled.split(",") else []) + ["up", "-d"]
+        subprocess.run(up, cwd=ROOT, env=env, capture_output=True)
         try:
             P.wait_ready()
         except SystemExit:
@@ -140,7 +143,7 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"log": LOG[since:], "audit": audit["events"], "acount": audit["count"],
                                    "disabled": STATE["disabled"], "busy": STATE["busy"], "layers": LAYERS,
                                    "agents": {k: v[0] for k, v in AGENTS.items()}})
-        if u.path == "/api/matrix":  # the committed 19-config evidence, same files TRACE.md cites
+        if u.path == "/api/matrix":  # the committed 20-config evidence, same files TRACE.md cites
             ev = os.path.join(ROOT, "docs", "evidence", "redteam")
             runs = [json.load(open(os.path.join(ev, f), encoding="utf8")) for f in sorted(os.listdir(ev)) if f.endswith(".json")]
             return self.send(200, {"configs": [r["label"] for r in runs], "probes": [x["probe"] for x in runs[0]["rows"]],

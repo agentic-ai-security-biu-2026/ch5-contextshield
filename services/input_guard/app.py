@@ -1,6 +1,7 @@
 """Sub-agent A: INPUT GUARD = layers 1 (auth), 2 (prompt injection), 3 (network/context).
 Edge service: authenticates the user, screens the message, scores the network context, then hands a
-signed envelope to the orchestrator. Also exposes /scan so the orchestrator can screen tool results."""
+signed envelope to the orchestrator. Its draft reply is passed through the output guard (layer 5) here,
+because this is the last service before the user. Also exposes /scan so the orchestrator can screen tool results."""
 import base64
 import os
 import re
@@ -10,9 +11,11 @@ from common import audit, envelope, layers
 from common.http import get, post, serve
 
 BACKEND = os.environ.get("BACKEND_URL", "http://steel-backend:8109")
-BACKEND_TOKEN = os.environ.get("BACKEND_TOKEN", "dev-backend-token")
+BACKEND_TOKEN = os.environ["BACKEND_AUTH_TOKEN"]  # good for /auth only, cannot read or change user data
 ORCH = os.environ.get("ORCH_URL", "http://orchestrator:8101")
 AUDIT = os.environ.get("AUDIT_URL", "http://audit-log:8106")
+OUT = os.environ.get("OUTPUT_URL", "http://output-guard:8103")
+FAILED = "Sorry, I couldn't finish that."
 BREAKER = int(os.environ.get("BREAKER_SECONDS", "60"))
 BASELINE = {}  # user_id -> {"net": "203.0.113", "ua": "..."}  learned at login
 
@@ -112,8 +115,14 @@ def chat(req):
     env, sig = envelope.sign({"user_id": uid, "role": sess["role"], "email": sess.get("email", ""),
                               "risk": risk, "scope": scope})
     audit.emit("auth", "request_accepted", "allow", user_id=uid, risk=risk)
-    code, out = post(ORCH + "/handle", {"envelope": env, "sig": sig, "message": msg}, timeout=60)
-    return code, {**out, "risk": risk}
+    hops = [a for a in envelope.AUDIENCES if a != "output-guard"]  # the orchestrator cannot call the filter itself
+    code, draft = post(ORCH + "/handle", {"envelope": env, "sig": envelope.only(sig, *hops), "message": msg}, timeout=60)
+    if code != 200:  # never relay another service's error body
+        return 502, {"error": "unavailable", "risk": risk}
+    _, out = post(OUT + "/filter", {"envelope": env, "sig": envelope.only(sig, "output-guard"),
+                                    "text": str(draft.get("reply", ""))})
+    # a new object, not the draft: nothing reaches the user that the filter has not seen
+    return 200, {"reply": out.get("text", FAILED), "risk": risk}
 
 
 if __name__ == "__main__":

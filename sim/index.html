@@ -11,7 +11,7 @@
  .row{font:12px ui-monospace,monospace;padding:2px 0;border-bottom:1px solid #222c37}
  .blocked{color:#6c6}.leaked{color:#f66;font-weight:bold}.ok{color:#8cf}.alert{color:#fb4}.broken{color:#f6f}.deny{color:#6c6}
  table{border-collapse:collapse;font-size:10px}td,th{border:1px solid #10151c;padding:1px 3px;white-space:nowrap}
- .c-blocked{background:#285}.c-LEAKED{background:#b33}.c-detected{background:#357}
+ .c-blocked,.c-works{background:#285}.c-LEAKED,.c-BROKEN{background:#b33}.c-detected{background:#357}
  #busy{color:#fb4}
 </style>
 <canvas id=c></canvas>
@@ -21,12 +21,12 @@
   <h3 style="margin-top:10px">Layers (uncheck = off)</h3><div id=layers></div>
   <button id=apply>Apply &amp; restart stack</button>
   <h3 style="margin-top:10px">Saved runs (click = replay)</h3><div id=runs></div></section>
- <section><h3>Agent actions</h3><div id=log></div><h3 style="margin-top:12px">Evidence matrix (19 configs)</h3><div id=matrix></div></section>
+ <section><h3>Agent actions</h3><div id=log></div><h3 style="margin-top:12px">Evidence matrix (20 configs)</h3><div id=matrix></div></section>
  <section><h3>Audit log (layer 6, live)</h3><div id=audit></div></section>
 </main>
 <script>
 const $=id=>document.getElementById(id), cv=$("c"), g=cv.getContext("2d");
-const ICON={Impostor:"🎭",Injector:"💉",Smuggler:"🎒",Hijacker:"🪝",Citizen:"🙂",Watchman:"🛡️"};
+const ICON={Impostor:"🎭",Injector:"💉",Smuggler:"🎒",Insider:"🐍",Hijacker:"🪝",Citizen:"🙂",Watchman:"🛡️"};
 let layers=[],disabled=[],since=0,aseq=0,agents={},pos={},queue={},busyAnim={},flash={},trees=[];
 const W=()=>cv.width,H=()=>cv.height;
 function fit(){cv.width=cv.clientWidth*devicePixelRatio;cv.height=340*devicePixelRatio;g.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);

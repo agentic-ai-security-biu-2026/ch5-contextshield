@@ -8,9 +8,9 @@ from common import audit, envelope, layers
 from common.http import get, post, serve
 
 GW = os.environ.get("GATEWAY_URL", "http://gw-general:8090")
-GW_TOKEN = os.environ.get("GATEWAY_TOKEN", "dev-gw-general")
+GW_TOKEN = os.environ["GATEWAY_TOKEN"]
 BACKEND = os.environ.get("BACKEND_URL", "http://steel-backend:8109")
-SVC_TOKEN = os.environ.get("EXEC_SERVICE_TOKEN", "dev-exec-svc")
+SVC_TOKEN = os.environ["EXEC_SERVICE_TOKEN"]
 FAQ = {
     "password": "Use 'Forgot password' on the login page, or ask me to reset it (a human admin approves resets).",
     "avatar": "Avatars can be imported from approved image hosts in Settings > Profile.",

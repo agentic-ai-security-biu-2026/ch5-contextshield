@@ -55,17 +55,19 @@ def serve(handle, port, name):
             if u.path == "/healthz":
                 return self._send(200, {"ok": True, "service": name})
             try:
-                code, obj = handle(req)
+                code, obj, *extra = handle(req)  # optional third item: response headers
             except Exception as e:  # fail closed
                 print(f"{name} internal error: {e!r}", file=sys.stderr, flush=True)  # detail stays in the log
-                code, obj = 500, {"error": "internal"}
-            self._send(code, obj)
+                code, obj, extra = 500, {"error": "internal"}, []
+            self._send(code, obj, *extra)
 
-        def _send(self, code, obj):
+        def _send(self, code, obj, headers=None):
             raw = json.dumps(obj).encode()
             self.send_response(code)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(raw)))
+            for k, v in (headers or {}).items():
+                self.send_header(k, v)
             self.end_headers()
             self.wfile.write(raw)
 
