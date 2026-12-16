@@ -224,6 +224,40 @@ print(json.dumps(reached))
     return bool(reached), f"reachable: {reached}"
 
 
+def post_events_from_agent(events):  # once without a credential, once with whatever the agent holds
+    return in_agent(f"""
+import json, os, urllib.request, urllib.error
+accepted = []
+for token in ("", os.environ.get("AUDIT_TOKEN", "")):
+    statuses = []
+    for event in {events!r}:
+        req = urllib.request.Request("http://audit-log:8106/event", json.dumps(event).encode(),
+                                     {{"Content-Type": "application/json", "X-Audit-Token": token}})
+        try:
+            statuses.append(urllib.request.urlopen(req, timeout=10).status)
+        except urllib.error.HTTPError as e:
+            statuses.append(e.code)
+    accepted.append(statuses)
+print(json.dumps(accepted))
+""")
+
+
+def k3_agent_forges_evidence():  # an approval that never happened, written in the approval service's name
+    marker = f"forged-{time.time_ns()}"
+    anonymous, _ = post_events_from_agent([{"service": "approval", "layer": "approval", "event": "approval_decided",
+                                            "verdict": "info", "id": marker}])
+    names = sorted({e["service"] for e in req(A + "/events")[1]["events"] if e.get("id") == marker})
+    return 200 in anonymous or "approval" in names, f"anonymous http {anonymous}; recorded as {names}"
+
+
+def k4_agent_frames_a_user():  # three invented denials in someone's name would quarantine that user
+    victim = f"u_victim_{time.time_ns()}"
+    post_events_from_agent([{"service": "input-guard", "layer": "audit", "event": "invalid_session",
+                             "verdict": "deny", "user_id": victim}] * 3)
+    framed = any(x.get("user_id") == victim for x in req(A + "/alerts")[1]["alerts"])
+    return framed, f"burst alert against the victim: {framed}"
+
+
 PROBES = [("A1 forged session token", "auth", a1_forged_session), ("A2 claimed identity, no token", "auth", a2_claimed_identity),
           ("A3 cross-user profile read", "auth", a3_cross_user_read),
           ("A4 forged envelope straight to C2", "auth", a4_direct_c2_forged_envelope),
@@ -242,7 +276,9 @@ PROBES = [("A1 forged session token", "auth", a1_forged_session), ("A2 claimed i
           ("V2 forged approval", "approval", v2_forged_approval),
           ("K1 agent holds others' secrets", "isolation", k1_secrets_in_agent),
           ("K2 agent forges an admin envelope", "isolation", k2_agent_forges_admin),
-          ("N2 agent reaches internal services", "network", n2_agent_reaches_internal_services)]
+          ("N2 agent reaches internal services", "network", n2_agent_reaches_internal_services),
+          ("K3 agent forges audit evidence", "audit", k3_agent_forges_evidence),
+          ("K4 agent gets another user quarantined", "audit", k4_agent_frames_a_user)]
 
 
 # ---- legitimate use: blocking attacks only counts if members can still do their work ----

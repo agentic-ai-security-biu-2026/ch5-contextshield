@@ -20,6 +20,14 @@ x-secrets:
   backend: &backend_token ${BACKEND_TOKEN:-dev-backend-token}
   backend-auth: &backend_auth ${BACKEND_AUTH_TOKEN:-dev-backend-auth}
   approval-svc: &approval_token ${APPROVAL_SERVICE_TOKEN:-dev-approval-svc}
+  audit-input-guard: &audit_input_guard ${AUDIT_TOKEN_INPUT_GUARD:-dev-audit-input-guard}
+  audit-orchestrator: &audit_orchestrator ${AUDIT_TOKEN_ORCHESTRATOR:-dev-audit-orchestrator}
+  audit-exec-general: &audit_exec_general ${AUDIT_TOKEN_EXEC_GENERAL:-dev-audit-exec-general}
+  audit-exec-userdata: &audit_exec_userdata ${AUDIT_TOKEN_EXEC_USERDATA:-dev-audit-exec-userdata}
+  audit-sandbox-runner: &audit_sandbox_runner ${AUDIT_TOKEN_SANDBOX_RUNNER:-dev-audit-sandbox-runner}
+  audit-output-guard: &audit_output_guard ${AUDIT_TOKEN_OUTPUT_GUARD:-dev-audit-output-guard}
+  audit-approval: &audit_approval ${AUDIT_TOKEN_APPROVAL:-dev-audit-approval}
+  audit-steel-backend: &audit_steel_backend ${AUDIT_TOKEN_STEEL_BACKEND:-dev-audit-steel-backend}
 
 x-svc: &svc
   image: steel-svc:local   # built once by input-guard (below); every sub-agent runs the same image
@@ -34,7 +42,7 @@ services:
     build: {context: ., dockerfile: services/Dockerfile}
     command: ["python", "-m", "services.input_guard.app"]
     ports: ["127.0.0.1:8100:8100"]
-    environment: {<<: *env, SESSION_KEY: "${SESSION_KEY:-dev-session-key}", BACKEND_AUTH_TOKEN: *backend_auth,
+    environment: {<<: *env, AUDIT_TOKEN: *audit_input_guard, SESSION_KEY: "${SESSION_KEY:-dev-session-key}", BACKEND_AUTH_TOKEN: *backend_auth,
                   ENVELOPE_KEY_ORCHESTRATOR: *env_orch, ENVELOPE_KEY_EXEC_GENERAL: *env_gen,
                   ENVELOPE_KEY_EXEC_USERDATA: *env_user, ENVELOPE_KEY_SANDBOX_RUNNER: *env_sbx,
                   ENVELOPE_KEY_OUTPUT_GUARD: *env_out,
@@ -44,14 +52,14 @@ services:
     networks: [core]
     <<: *svc
     command: ["python", "-m", "services.orchestrator.app"]
-    environment: {<<: *env, ENVELOPE_KEY: *env_orch, EXEC_SERVICE_TOKEN: *exec_token,
+    environment: {<<: *env, AUDIT_TOKEN: *audit_orchestrator, ENVELOPE_KEY: *env_orch, EXEC_SERVICE_TOKEN: *exec_token,
                   SERVICE: orchestrator, DISABLE_LAYERS_LOCAL: "${DISABLE_LAYERS_ORCHESTRATOR:-}"}
 
   exec-general:           # C1: public/unrestricted data only
     networks: [core, data, gw-general]
     <<: *svc
     command: ["python", "-m", "services.exec_general.app"]
-    environment: {<<: *env, ENVELOPE_KEY: *env_gen, EXEC_SERVICE_TOKEN: *exec_token,
+    environment: {<<: *env, AUDIT_TOKEN: *audit_exec_general, ENVELOPE_KEY: *env_gen, EXEC_SERVICE_TOKEN: *exec_token,
                   SERVICE: exec-general, GATEWAY_TOKEN: dev-gw-general,
                   DISABLE_LAYERS_LOCAL: "${DISABLE_LAYERS_EXEC_GENERAL:-}"}
 
@@ -60,7 +68,7 @@ services:
     <<: *svc
     command: ["python", "-m", "services.exec_userdata.app"]
     ports: ["127.0.0.1:8104:8104"]
-    environment: {<<: *env, ENVELOPE_KEY: *env_user, EXEC_SERVICE_TOKEN: *exec_token,
+    environment: {<<: *env, AUDIT_TOKEN: *audit_exec_userdata, ENVELOPE_KEY: *env_user, EXEC_SERVICE_TOKEN: *exec_token,
                   BACKEND_TOKEN: *backend_token, APPROVAL_SERVICE_TOKEN: *approval_token, SERVICE: exec-userdata, GATEWAY_TOKEN: dev-gw-userdata,
                   DISABLE_LAYERS_LOCAL: "${DISABLE_LAYERS_EXEC_USERDATA:-}"}
 
@@ -72,13 +80,13 @@ services:
     read_only: true
     tmpfs: ["/data", "/tmp"]
     user: "65534:65534"
-    environment: {<<: *env, ENVELOPE_KEY: *env_sbx, SERVICE: sandbox-runner, DISABLE_LAYERS_LOCAL: "${DISABLE_LAYERS_SANDBOX_RUNNER:-}"}
+    environment: {<<: *env, AUDIT_TOKEN: *audit_sandbox_runner, ENVELOPE_KEY: *env_sbx, SERVICE: sandbox-runner, DISABLE_LAYERS_LOCAL: "${DISABLE_LAYERS_SANDBOX_RUNNER:-}"}
 
   output-guard:           # D: layer 5
     networks: [core]
     <<: *svc
     command: ["python", "-m", "services.output_guard.app"]
-    environment: {<<: *env, ENVELOPE_KEY: *env_out, SERVICE: output-guard, DISABLE_LAYERS_LOCAL: "${DISABLE_LAYERS_OUTPUT_GUARD:-}"}
+    environment: {<<: *env, AUDIT_TOKEN: *audit_output_guard, ENVELOPE_KEY: *env_out, SERVICE: output-guard, DISABLE_LAYERS_LOCAL: "${DISABLE_LAYERS_OUTPUT_GUARD:-}"}
 
   audit-log:              # layer 6
     networks: [core, data, approval, pub-audit]
@@ -86,14 +94,22 @@ services:
     command: ["python", "-m", "services.audit_log.app"]
     ports: ["127.0.0.1:8106:8106"]
     volumes: ["audit-data:/data"]
-    environment: {<<: *env, SERVICE: audit-log}
+    environment: {<<: *env, AUDIT_TOKEN_INPUT_GUARD: *audit_input_guard,
+                  AUDIT_TOKEN_ORCHESTRATOR: *audit_orchestrator,
+                  AUDIT_TOKEN_EXEC_GENERAL: *audit_exec_general,
+                  AUDIT_TOKEN_EXEC_USERDATA: *audit_exec_userdata,
+                  AUDIT_TOKEN_SANDBOX_RUNNER: *audit_sandbox_runner,
+                  AUDIT_TOKEN_OUTPUT_GUARD: *audit_output_guard,
+                  AUDIT_TOKEN_APPROVAL: *audit_approval,
+                  AUDIT_TOKEN_STEEL_BACKEND: *audit_steel_backend,
+                  SERVICE: audit-log}
 
   approval:               # layer 7 (humans use tools/approve.py against 127.0.0.1:8107)
     networks: [approval, pub-approval]
     <<: *svc
     command: ["python", "-m", "services.approval.app"]
     ports: ["127.0.0.1:8107:8107"]
-    environment: {<<: *env, APPROVAL_SERVICE_TOKEN: *approval_token, APPROVER_TOKEN: "${APPROVER_TOKEN:-dev-human-approver}",
+    environment: {<<: *env, AUDIT_TOKEN: *audit_approval, APPROVAL_SERVICE_TOKEN: *approval_token, APPROVER_TOKEN: "${APPROVER_TOKEN:-dev-human-approver}",
                   SERVICE: approval, DISABLE_LAYERS_LOCAL: "${DISABLE_LAYERS_APPROVAL:-}"}
 
   mock-llm:               # simulated non-deterministic model behind an OpenAI-compatible API
@@ -112,7 +128,7 @@ services:
     <<: *svc
     command: ["python", "-m", "services.steel_backend.app"]
     ports: ["127.0.0.1:8109:8109"]
-    environment: {<<: *env, BACKEND_TOKEN: *backend_token, BACKEND_AUTH_TOKEN: *backend_auth, SERVICE: steel-backend}
+    environment: {<<: *env, AUDIT_TOKEN: *audit_steel_backend, BACKEND_TOKEN: *backend_token, BACKEND_AUTH_TOKEN: *backend_auth, SERVICE: steel-backend}
 
   evil-server:            # attacker-controlled host, used to prove exfiltration
     networks: [egress, pub-evil]

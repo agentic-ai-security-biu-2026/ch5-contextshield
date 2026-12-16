@@ -16,7 +16,7 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 | G5 | The circuit breaker locked out ordinary members | High | Fixed |
 | G6 | Every service held every secret | Critical | Fixed |
 | G7 | No network separation between services | High | Fixed, with a residual |
-| G8 | The audit log accepted events from anyone | High | Open |
+| G8 | The audit log accepted events from anyone | High | Fixed |
 | G9 | Output filtering depended on the untrusted orchestrator | Medium | Open |
 | G10 | Policy rules declared but not enforced | Medium | Open |
 
@@ -75,10 +75,6 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 - **What the fix taught us:** an editing mistake first gave the approval tokens to the input guard. It surfaced at
   once only because the approval service, now without a default, refused to start.
 
-**Found while verifying G6 (part of G8):** the user-data executor logged the name inside a *rejected* envelope as if
-it were verified. Probe K2 forged `u_admin` envelopes, and check L8 then showed the real admin locked out (`429`).
-The name is now recorded as `claimed_user`, which the circuit breaker does not count.
-
 ## G7. No network separation between services
 - **What was missing:** all containers shared one network. Our "network" layer only checked the user's IP and browser;
   nothing restricted which service could open a connection to which.
@@ -96,10 +92,24 @@ The name is now recorded as `claimed_user`, which the circuit breaker does not c
   Docker Desktop. Closing it needs a single reverse proxy that publishes the ports. Services that share the `core`
   network can also reach each other.
 
-## G8 to G10
+## G8. The audit log accepted events from anyone
+- **What was missing:** `POST /event` needed no credential and took the writer's name from the request body. The log is
+  also what triggers the circuit breaker, so writing to it is a way to act, not only to report.
+- **How we found it:** reading the audit service; then, while verifying G6, check L8 failed because of a related bug.
+- **Impact (demonstrated):** from inside the orchestrator, probe K3 wrote an approval that never happened in the
+  approval service's name, and probe K4 quarantined a user with three invented denials. Separately, probe K2's forged
+  `u_admin` envelopes were logged under the admin's name and locked the real admin out.
+- **Fix:** each service writes with its own token and the log takes the name from the token. Events from the
+  orchestrator are recorded but never count toward quarantine. A name inside a rejected envelope is logged as
+  `claimed_user`.
+- **Trade-off:** eight more secrets. A compromised enforcement service can still report falsely in its own name, a
+  compromised orchestrator's denial bursts no longer raise an alert, and reading the log is still open.
+- **What the fix taught us:** our new probes wrote to the service directly and made check D1 report a trail with the
+  audit layer switched off. The log service now honours the toggle itself.
+
+## G9 and G10
 Found by reading the code. Not yet fixed.
 
-- **G8:** `POST /event` needs no credential, so a compromised service can forge evidence or quarantine any user.
 - **G9:** the orchestrator calls the output filter itself, so a compromised orchestrator can skip it.
 - **G10:** `processes.allow` and `http.methods` are in the policy file but never read.
 

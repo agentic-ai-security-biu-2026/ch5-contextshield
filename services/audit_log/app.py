@@ -7,6 +7,7 @@ import threading
 import time
 from collections import defaultdict, deque
 
+from common import layers
 from common.http import serve
 
 PATH = os.environ.get("AUDIT_FILE", "/data/audit.jsonl")
@@ -18,6 +19,10 @@ BURST_N, BURST_WINDOW = 3, 60
 NOT_A_REFUSAL = {"dlp_redaction"}  # the request was served; counting it locked out members viewing their own profile
 BREAKER = int(os.environ.get("BREAKER_SECONDS", "60"))
 QUARANTINED = {}                                  # identity -> time the burst alert fired
+WRITERS = ("input-guard", "orchestrator", "exec-general", "exec-userdata", "sandbox-runner", "output-guard",
+           "approval", "steel-backend")
+TOKENS = {os.environ["AUDIT_TOKEN_" + w.upper().replace("-", "_")]: w for w in WRITERS}  # one credential each
+UNTRUSTED = {"orchestrator"}  # handles model output: its events are recorded, but cannot get anyone quarantined
 
 
 def _hash(rec):
@@ -55,8 +60,14 @@ def detect(rec):
 def handle(req):
     with LOCK:
         if req.path == "/event" and req.method == "POST":
-            rec = append(req.body)
-            detect(rec)
+            writer = TOKENS.get(req.headers.get("X-Audit-Token"))
+            if not writer:
+                return 401, {"error": "unknown_writer"}
+            if not layers.on("audit"):  # layer off means no trail, whoever writes
+                return 200, {"seq": None}
+            rec = append({**req.body, "service": writer})  # the name comes from the credential, not the body
+            if writer not in UNTRUSTED:
+                detect(rec)
             return 200, {"seq": rec["seq"]}
         if req.path == "/quarantine":  # ?keys=a,b  -> is any of these identities still in its cool-down?
             ks = req.query.get("keys", "").split(",")
