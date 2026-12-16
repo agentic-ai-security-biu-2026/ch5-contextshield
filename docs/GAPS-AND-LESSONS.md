@@ -15,7 +15,7 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 | G4 | Nothing checked that legitimate use still works | Process | Fixed |
 | G5 | The circuit breaker locked out ordinary members | High | Fixed |
 | G6 | Every service held every secret | Critical | Fixed |
-| G7 | No network separation between services | High | Open |
+| G7 | No network separation between services | High | Fixed, with a residual |
 | G8 | The audit log accepted events from anyone | High | Open |
 | G9 | Output filtering depended on the untrusted orchestrator | Medium | Open |
 | G10 | Policy rules declared but not enforced | Medium | Open |
@@ -79,11 +79,26 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 it were verified. Probe K2 forged `u_admin` envelopes, and check L8 then showed the real admin locked out (`429`).
 The name is now recorded as `claimed_user`, which the circuit breaker does not count.
 
-## G7 to G10
+## G7. No network separation between services
+- **What was missing:** all containers shared one network. Our "network" layer only checked the user's IP and browser;
+  nothing restricted which service could open a connection to which.
+- **How we found it:** `GUIDE.md` defines the network layer as enumerated destinations with default deny.
+- **Impact (demonstrated):** probe N2, from inside the orchestrator the approval service, the backend, the sandbox
+  runner, a tool gateway, the attacker host and the internet were all reachable.
+- **Fix:** separate compose networks per relationship, `internal` wherever nothing is published. The orchestrator,
+  mock model, general executor and output guard have no route to the internet or the host. The network policy is part
+  of layer 3 and is turned off with it (`compose.flat.yaml`).
+- **Trade-off:** the sandbox runner deliberately keeps a route to the attacker host. Otherwise the network would block
+  S1 to S3 by itself and we could not show that the sandbox layer stands alone. Toggling a network needs a restart
+  with a second compose file, not only an environment variable.
+- **Residual:** a published port needs a non-internal network, so every service with a port (including the user-data
+  executor) still has outbound internet and can reach host ports. Disabling NAT on those networks had no effect on
+  Docker Desktop. Closing it needs a single reverse proxy that publishes the ports. Services that share the `core`
+  network can also reach each other.
+
+## G8 to G10
 Found by reading the code. Not yet fixed.
 
-- **G7:** all containers share one network, so the orchestrator can reach the approval service, the backend and the
-  attacker host directly.
 - **G8:** `POST /event` needs no credential, so a compromised service can forge evidence or quarantine any user.
 - **G9:** the orchestrator calls the output filter itself, so a compromised orchestrator can skip it.
 - **G10:** `processes.allow` and `http.methods` are in the policy file but never read.

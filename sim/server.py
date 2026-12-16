@@ -104,8 +104,10 @@ def set_layers(disabled):
         env = {**os.environ, "DISABLE_LAYERS": disabled, "BREAKER_SECONDS": "0", "MOCK_LLM_SEED": "1337", "MOCK_LLM_GULLIBLE": "1.0",
                "MOCK_LLM_HALLUCINATE": "0", "MOCK_LLM_DUMP": "1.0"}
         c = ["docker", "compose", "-f", "compose.steel.yaml"]
-        subprocess.run(c + ["down", "-t", "1"], cwd=ROOT, capture_output=True)
-        subprocess.run(c + ["up", "-d"], cwd=ROOT, env=env, capture_output=True)
+        flat = ["-f", "compose.flat.yaml"]  # layer `network` also covers the compose networks
+        subprocess.run(c + flat + ["down", "-t", "1"], cwd=ROOT, capture_output=True)
+        up = c + (flat if "network" in disabled.split(",") else []) + ["up", "-d"]
+        subprocess.run(up, cwd=ROOT, env=env, capture_output=True)
         try:
             P.wait_ready()
         except SystemExit:
