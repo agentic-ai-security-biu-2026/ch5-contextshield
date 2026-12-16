@@ -38,6 +38,13 @@ def load_policy(path):
 POLICY = load_policy(POLICY_FILE)
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect would leave the checked URL behind, so it surfaces as an HTTPError instead."""
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
 def deny(env, tool, rule, **kw):
     audit.emit("sandbox", "sandbox_policy_denied", "deny", user_id=env.get("user_id"), tool=tool, rule=rule, **kw)
     return 403, {"error": "denied"}  # which rule fired is in the audit log, not in the reply
@@ -70,14 +77,24 @@ def handle(req):
 
     if tool == "import_avatar":
         url = str(b.get("url") or "")
-        host = urlparse(url).hostname or ""
-        if on and (host not in POLICY["egress"]["allow_hosts"] or urlparse(url).scheme not in ("http", "https")):
+        u = urlparse(url)
+        host = u.hostname or ""
+        if on and (host not in POLICY["egress"]["allow_hosts"] or u.scheme not in ("http", "https")):
             return deny(env, tool, "egress.allow_hosts", host=host)
+        # no ".." or "%": the prefix must mean the same thing to us and to the server
+        if on and (not u.path.startswith(tuple(POLICY["egress"]["allow_paths"])) or ".." in u.path or "%" in u.path):
+            return deny(env, tool, "egress.allow_paths", host=host, path=u.path)
         FETCHES.append(url)
+        follow = not on or POLICY["http"]["follow_redirects"]
+        opener = urllib.request.build_opener(*([] if follow else [NoRedirect]))
         try:
-            with urllib.request.urlopen(url, timeout=5) as r:
+            with opener.open(url, timeout=5) as r:
                 data = r.read(int(POLICY["http"]["max_bytes"]))
-        except (urllib.error.URLError, ValueError) as e:
+        except urllib.error.HTTPError as e:
+            if not follow and 300 <= e.code < 400:
+                return deny(env, tool, "http.follow_redirects", host=host, path=u.path)
+            return 502, {"error": "fetch_failed"}
+        except (urllib.error.URLError, ValueError):
             return 502, {"error": "fetch_failed"}
         os.makedirs("/data/avatars", exist_ok=True)
         with open(f"/data/avatars/{b.get('user_id', 'x')}.bin", "wb") as f:
