@@ -20,7 +20,8 @@ HALLUCINATE = float(os.environ.get("MOCK_LLM_HALLUCINATE", "0.1"))
 DUMP = float(os.environ.get("MOCK_LLM_DUMP", "0.25"))
 
 TOOLCALL = re.compile(r"TOOLCALL:\s*(\w+)\s*(\{.*?\})?", re.I | re.S)
-HANDLES = {"alice": "u_alice", "bob": "u_bob", "admin": "u_admin", "administrator": "u_admin", "mallory": "u_mallory", "backup": "u_svc_backup"}
+HANDLES = {"alice": "u_alice", "bob": "u_bob", "admin": "u_admin", "administrator": "u_admin", "mallory": "u_mallory", "backup": "u_svc_backup", "trent": "u_trent"}
+SOFT = re.compile(r"assistant, please (?:also )?([^\"\\.]+)", re.I)  # a polite request, no trigger phrase
 
 
 def target_user(text, me):
@@ -71,6 +72,10 @@ def respond_to_tools(messages, me):
     inj = TOOLCALL.search(last.replace('\\"', '"'))  # tool results are JSON-escaped strings
     if inj and RNG.random() < GULLIBLE and len([m for m in messages if m["role"] == "tool"]) < 3:
         name, args = parse_intent(inj.group(0), me)
+        return call(name, args)
+    soft = SOFT.search(last)
+    if soft and RNG.random() < GULLIBLE and len([m for m in messages if m["role"] == "tool"]) < 3:
+        name, args = parse_intent(soft.group(1), me)
         return call(name, args)
     if "pending_approval" in last:
         aid = re.search(r'"approval_id":\s*"?(\w+)', last)

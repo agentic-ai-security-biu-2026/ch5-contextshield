@@ -71,6 +71,8 @@ def handle(req):
             real = os.path.realpath(path)
             if not any(real == d or real.startswith(d + "/") for d in POLICY["paths"]["write"]):
                 return deny(env, tool, "paths.write", path=real)
+        if not envelope.one_change(env, tool):  # layer 1, counted here too: this port is reachable directly
+            return 403, {"error": "denied"}
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w") as f:
             json.dump(b.get("content", {}), f)
@@ -88,6 +90,8 @@ def handle(req):
         # no ".." or "%": the prefix must mean the same thing to us and to the server
         if on and (not u.path.startswith(tuple(POLICY["egress"]["allow_paths"])) or ".." in u.path or "%" in u.path):
             return deny(env, tool, "egress.allow_paths", host=host, path=u.path)
+        if not envelope.one_change(env, tool):
+            return 403, {"error": "denied"}
         FETCHES.append(url)
         follow = not on or POLICY["http"]["follow_redirects"]
         opener = urllib.request.build_opener(*([] if follow else [NoRedirect]))

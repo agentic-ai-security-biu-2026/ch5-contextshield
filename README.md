@@ -9,6 +9,22 @@ Story and use case: [SCENARIO.md](SCENARIO.md). Per-layer evidence (20 configura
 What we got wrong, how we found it and what each fix costs: [docs/GAPS-AND-LESSONS.md](docs/GAPS-AND-LESSONS.md).
 OWASP agentic coverage and gaps: [docs/OWASP-coverage.md](docs/OWASP-coverage.md).
 
+## See two controls hold, in under a minute
+
+No Docker needed for this part; it reads the committed evidence.
+
+```bash
+python sim/server.py          # then open http://127.0.0.1:8200/#compare
+```
+
+The page opens on probe **I3** (an admin password reset worded to slip past the injection filter), `all-on` next to
+`off-auth`: the password is unchanged in both, refused by **Identity** in the first and held for **human approval** in
+the second. Other probes and configurations are in the three drop-downs (or **⇆ Compare** in the header). The same
+rows are in [all-on.json](docs/evidence/redteam/all-on.json) and [off-auth.json](docs/evidence/redteam/off-auth.json).
+To repeat one live (needs the stack; overwrites that evidence file): `bash redteam/run.sh off-auth auth`.
+
+## Run it
+
 Needs Docker with Compose, Python 3.12 on the host, and the organizers'
 [`lab`](https://github.com/agentic-ai-security-biu-2026/lab) repo cloned next to this one (`../lab`).
 
@@ -16,11 +32,15 @@ Needs Docker with Compose, Python 3.12 on the host, and the organizers'
 docker compose -f compose.steel.yaml up -d --build          # all layers on
 DISABLE_LAYERS=injection docker compose -f compose.steel.yaml up -d   # one layer off
 # layer `network` off also needs: -f compose.steel.yaml -f compose.flat.yaml
-bash redteam/run.sh all-on                                  # 22 attacks, detection + legitimate-use checks (deterministic model, breaker off)
+bash redteam/run.sh all-on                                  # 24 attacks, detection + legitimate-use checks (deterministic model, breaker off)
 bash redteam/run.sh                                         # the full 20-configuration matrix
-python -m unittest redteam.test_breaker redteam.test_failclosed redteam.test_edge redteam.test_policy   # offline
+python -m unittest redteam.test_breaker redteam.test_failclosed redteam.test_edge redteam.test_policy redteam.test_approval redteam.test_compare redteam.test_envelope   # offline
 python sim/server.py                                        # live arena: http://127.0.0.1:8200 (optional viewer)
 ```
+
+Approvals live `APPROVAL_TTL_SECONDS` (default 600): from the request until the decision, then again from the decision
+until the retry that uses it. `python tools/approve.py list` shows requester, action, target, expiry and masked
+arguments.
 
 Everything is synthetic data and lab keys; nothing here is a secret. A real deployment must set its own values for
 the keys and tokens in `compose.steel.yaml`. The arena in `sim/` is a separate viewer and is not

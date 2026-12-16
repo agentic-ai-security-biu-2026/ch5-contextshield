@@ -10,9 +10,10 @@ services:
   audit-log: {networks: [flat]}
   approval: {networks: [flat]}
   mock-llm: {networks: [flat]}
+  llm-gateway: {networks: [flat]}
   steel-backend: {networks: [flat]}
   evil-server: {networks: [flat]}
   gw-general: {networks: [flat]}
   gw-userdata: {networks: [flat]}
 networks:
-  flat: {}
+  flat: {ipam: {config: [{subnet: "10.7${STEEL_SLOT:-0}.20.0/24"}]}}

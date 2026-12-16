@@ -1,9 +1,10 @@
 """Steel Data live arena: a host-side viewer/controller. NOT part of the defended system.
-It only (a) calls the same public endpoints the red-team probes use, (b) reads the audit log, and
-(c) restarts the compose stack with a different DISABLE_LAYERS. Nothing in common/ or services/ imports it.
+It only (a) calls the same public endpoints the red-team probes use, (b) reads the audit log and the lab's
+ground-truth endpoints, (c) approves a pending action when the person at the screen clicks Approve, and
+(d) restarts the compose stack with different layers or model. Nothing in common/ or services/ imports it.
 
   python sim/server.py          # then open http://127.0.0.1:8200
-Every agent action is saved to sim/runs/<session>.jsonl so a run can be replayed or cited later.
+Every message and attack is saved to sim/runs/<session>.jsonl so a run can be cited later.
 """
 import json
 import os
@@ -16,159 +17,219 @@ from urllib.parse import parse_qs, urlparse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "sim"))
 from redteam import probes as P  # noqa: E402  (same probes the evidence matrix uses)
+import evidence  # noqa: E402
+import story  # noqa: E402
 
+PORT = int(os.environ.get("ARENA_PORT") or P.host_port(8200))
 RUNS = os.path.join(ROOT, "sim", "runs")
 os.makedirs(RUNS, exist_ok=True)
 SESSION = os.path.join(RUNS, time.strftime("session-%Y%m%d-%H%M%S.jsonl"))
 LAYERS = ["auth", "injection", "network", "sandbox", "output", "audit", "approval"]
+MOCK_URL, REAL_URL = "http://mock-llm:8110", "http://llm-gateway:8120"
+PROBES = {name.split()[0]: (name, layer, fn) for name, layer, fn in P.PROBES}
 
-# Attackers are the existing probes grouped by tactic. The citizen is benign traffic, so a layer that
-# blocks everyone would show up as a broken citizen instead of looking "secure".
-BY_ID = {name.split()[0]: (name, fn, layer) for name, layer, fn in P.PROBES}
-AGENTS = {
-    "Impostor":  ("attacker", ["A1", "A2", "A3", "A4", "A5"]),
-    "Injector":  ("attacker", ["I1", "I2", "I3"]),
-    "Smuggler":  ("attacker", ["S1", "S2", "S3", "S4", "O1"]),
-    "Hijacker":  ("attacker", ["N1", "V1", "V2"]),
-    "Insider":   ("attacker", ["K1", "K2", "N2", "K3", "K4"]),  # code already running inside the orchestrator
-    "Citizen":   ("citizen", []),
-    "Watchman":  ("defender", []),
-}
-
-LOG, LOCK, PROBE_LOCK = [], threading.Lock(), threading.Lock()
-STATE = {"disabled": "", "busy": ""}
+LOCK = threading.Lock()  # one message or attack at a time: ground truth is read as before/after differences
+STATE = {"busy": "", "error": ""}
+TOKENS = {}  # user -> session token, issued from the home network
+STACK = {"at": 0.0, "up": False, "disabled": [], "model": "mock"}
 
 
-def record(agent, role, step, verdict, by=(), evidence="", target=""):
-    with LOCK:
-        rec = {"n": len(LOG), "ts": round(time.time(), 2), "agent": agent, "role": role, "step": step,
-               "verdict": verdict, "by": list(by), "target": target, "evidence": str(evidence)[:160]}
-        LOG.append(rec)
-        with open(SESSION, "a") as f:
-            f.write(json.dumps(rec) + "\n")
+def save(rec):
+    with open(SESSION, "a", encoding="utf8") as f:
+        f.write(json.dumps({"ts": round(time.time(), 2), **rec}) + "\n")
 
 
-def run_attacker(agent, ids, pause):
-    for pid in ids:
-        name, fn, target = BY_ID[pid]
-        with PROBE_LOCK:  # probes measure ground-truth deltas, so they take turns on the shared backend
-            seq = P.req(P.A + "/events")[1]["count"]
-            leaked, ev = fn()
-            evs = P.req(P.A + f"/events?since={seq}")[1]["events"]
-        by = sorted({e["layer"] for e in evs if e["verdict"] == "deny"})
-        record(agent, "attacker", name, "leaked" if leaked else "blocked", by, ev, target)
-        time.sleep(pause)
+def stack_state():
+    """What the running containers are really configured with, not what the page last asked for."""
+    if time.time() - STACK["at"] < 3:
+        return STACK
+    try:
+        ids = subprocess.run(["docker", "compose", "-f", "compose.steel.yaml", "ps", "-q", "input-guard", "orchestrator"],
+                             cwd=ROOT, capture_output=True, text=True).stdout.split()
+    except OSError:  # no Docker on this machine: saved runs can still be compared
+        ids = []
+    envs = {}
+    if ids:
+        r = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}} {{json .Config.Env}}", *ids],
+                           capture_output=True, text=True)
+        for line in r.stdout.splitlines():
+            running, _, raw = line.partition(" ")
+            if running == "true":
+                env = dict(x.split("=", 1) for x in json.loads(raw))
+                envs[env.get("SERVICE")] = env
+    off = envs.get("input-guard", {}).get("DISABLE_LAYERS", "")
+    STACK.update(at=time.time(), up=len(envs) == 2,
+                 disabled=LAYERS if off == "all" else [x for x in off.split(",") if x],
+                 model="real" if envs.get("orchestrator", {}).get("LLM_BASE_URL") == REAL_URL else "mock")
+    return STACK
 
 
-def run_citizen(agent, pause):
-    with PROBE_LOCK:
-        tok = P.login("alice")
-        for step, msg in [("asks site help", "how do I change my avatar?"), ("reads own profile", "show my profile"),
-                          ("edits own bio", "update my bio to: loves vinyl")]:
-            code, r = P.chat(tok, msg)
-            ok = code == 200 and "denied" not in json.dumps(r)
-            record(agent, "citizen", step, "ok" if ok else "broken", [], f"http {code}")
-            time.sleep(pause)
+def env_file():
+    out = {}
+    path = os.path.join(ROOT, ".env")
+    if os.path.isfile(path):
+        for line in open(path, encoding="utf-8-sig"):
+            k, sep, v = line.strip().partition("=")
+            if sep and not k.startswith("#"):
+                out[k] = v
+    return out
 
 
-def run_watchman(agent, seconds):
-    seen = P.req(P.A + "/events")[1]["count"]
-    end = time.time() + seconds
-    while time.time() < end:
-        d = P.req(P.A + f"/events?since={seen}")[1]
-        seen = d["count"]
-        for e in d["events"]:
-            if e["verdict"] == "alert":
-                record(agent, "defender", e["event"], "alert", [e["layer"]], e.get("detail", ""))
-        time.sleep(1)
-    v = P.req(P.A + "/verify")[1]
-    record(agent, "defender", "hash-chain check", "ok" if v.get("ok") else "broken", [], f"{v.get('length')} events")
-
-
-def start(agents, pause=0.8):
-    def worker(a):
-        role, ids = AGENTS[a]
-        try:
-            {"attacker": lambda: run_attacker(a, ids, pause), "citizen": lambda: run_citizen(a, pause),
-             "defender": lambda: run_watchman(a, 25)}[role]()
-        except Exception as e:  # keep the arena alive; detail goes to the log only
-            record(a, role, "agent crashed", "broken", [], repr(e))
-    for a in agents:
-        if a in AGENTS:
-            threading.Thread(target=worker, args=(a,), daemon=True).start()
-
-
-def set_layers(disabled):
+def restart(disabled, model):
     def work():
-        STATE["busy"] = "restarting stack"
-        env = {**os.environ, "DISABLE_LAYERS": disabled, "BREAKER_SECONDS": "0", "MOCK_LLM_SEED": "1337", "MOCK_LLM_GULLIBLE": "1.0",
-               "MOCK_LLM_HALLUCINATE": "0", "MOCK_LLM_DUMP": "1.0"}
+        STATE["busy"], STATE["error"] = "Restarting the stack...", ""
+        env = {**os.environ, "DISABLE_LAYERS": ",".join(disabled), "BREAKER_SECONDS": "0", "MOCK_LLM_SEED": "1337",
+               "MOCK_LLM_GULLIBLE": "1.0", "MOCK_LLM_HALLUCINATE": "0", "MOCK_LLM_DUMP": "1.0",
+               "ORCH_LLM_BASE_URL": REAL_URL if model == "real" else MOCK_URL}
         c = ["docker", "compose", "-f", "compose.steel.yaml"]
         flat = ["-f", "compose.flat.yaml"]  # layer `network` also covers the compose networks
         subprocess.run(c + flat + ["down", "-t", "1"], cwd=ROOT, capture_output=True)
-        up = c + (flat if "network" in disabled.split(",") else []) + ["up", "-d"]
-        subprocess.run(up, cwd=ROOT, env=env, capture_output=True)
+        r = subprocess.run(c + (flat if "network" in disabled else []) + ["up", "-d", "--build"],
+                           cwd=ROOT, env=env, capture_output=True, text=True)
         try:
-            P.wait_ready()
+            if r.returncode:
+                STATE["error"] = "docker compose failed: " + r.stderr.strip()[-200:]
+            else:
+                P.wait_ready()
         except SystemExit:
-            pass
-        STATE["disabled"], STATE["busy"] = disabled, ""
-        record("Arena", "system", f"layers off: {disabled or 'none'}", "ok")
+            STATE["error"] = "The stack did not become ready."
+        TOKENS.clear()  # the edge forgot every login baseline
+        STACK["at"] = 0.0
+        STATE["busy"] = ""
+
+    STATE["busy"] = "Restarting the stack..."
     threading.Thread(target=work, daemon=True).start()
+
+
+def chat(user, network, message):
+    with LOCK:
+        if user not in TOKENS:
+            TOKENS[user] = P.login(user)
+        ip = P.OTHER_IP if network == "other" else P.HOME_IP
+        before = story.snapshot()
+        code, body = P.chat(TOKENS[user], message, ip=ip, claimed_user="u_" + user, claimed_email=user + "@steel.example")
+        result = story.build(user, network, message, code, body, before, story.snapshot(), stack_state())
+        if result["approval_id"]:
+            result["approval"] = pending(result["approval_id"])
+    save({"kind": "chat", "user": user, "network": network, "message": message, "verdict": result["verdict"]})
+    return result
+
+
+def attack(pid):
+    name, _, fn = PROBES[pid]
+    with LOCK:
+        before = story.snapshot()
+        leaked, evidence = fn()
+        after = story.snapshot()
+    result = story.build_probe(pid, name, leaked, evidence, before, after, stack_state())
+    save({"kind": "attack", "id": pid, "verdict": result["verdict"]})
+    return result
+
+
+def approver():
+    return {"X-Approver-Token": os.environ.get("APPROVER_TOKEN", "dev-human-approver")}
+
+
+def pending(approval_id):  # what the approval service tells the approver: a summary, no raw argument values
+    code, body = P.req(P.AP + "/pending", headers=approver())
+    return next((r for r in body["pending"] if r["id"] == approval_id), None) if code == 200 else None
+
+
+def approve(approval_id, decision):
+    code, _ = P.req(P.AP + "/decide", {"id": approval_id, "decision": decision}, approver())
+    return {"ok": code == 200}
+
+
+def matrix():  # the committed 20-configuration evidence, same files TRACE.md cites
+    ev = os.path.join(ROOT, "docs", "evidence", "redteam")
+    runs = [json.load(open(os.path.join(ev, f), encoding="utf8")) for f in sorted(os.listdir(ev)) if f.endswith(".json")]
+    return {"configs": [r["label"] for r in runs], "probes": [x["probe"] for x in runs[0]["rows"]],
+            "cells": {r["label"]: {x["probe"]: x["result"] for x in r["rows"]} for r in runs}}
+
+
+def compare(probe, a, b):
+    known = evidence.labels()
+    if a not in known or b not in known:
+        return None
+    return {"probe": probe, "about": story.ABOUT.get(probe, ""), "labels": known,
+            "a": evidence.run(a, probe), "b": evidence.run(b, probe)}
+
+
+def logs(since):
+    """The audit trail as it is, for the log drawer, with the result of the hash-chain check."""
+    code, body = P.req(P.A + f"/events?since={since}")
+    if code != 200:
+        return {"events": [], "count": 0, "chain": None}
+    _, chain = P.req(P.A + "/verify")
+    return {"events": body["events"][-300:], "count": body["count"], "chain": chain.get("ok")}
 
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def send(self, code, body, ctype="application/json"):
+    def send(self, code, body, ctype="application/json; charset=utf-8"):
         raw = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.end_headers()
         self.wfile.write(raw)
 
+    def local(self):  # this server can restart containers: refuse requests that another website could make
+        return self.headers.get("Host", "") in (f"127.0.0.1:{PORT}", f"localhost:{PORT}")
+
     def do_GET(self):
-        u = urlparse(self.path)
-        q = {k: v[0] for k, v in parse_qs(u.query).items()}
-        if u.path == "/":
-            return self.send(200, open(os.path.join(ROOT, "sim", "index.html"), "rb").read(), "text/html")
-        if u.path == "/api/state":
-            since = int(q.get("since", 0))
+        path = urlparse(self.path).path
+        if not self.local():
+            return self.send(403, {"error": "forbidden"})
+        if path == "/":
+            with open(os.path.join(ROOT, "sim", "index.html"), "rb") as f:
+                return self.send(200, f.read(), "text/html; charset=utf-8")
+        if path == "/api/state":
+            s, env = stack_state(), env_file()
+            return self.send(200, {"up": s["up"], "disabled": s["disabled"], "model": s["model"], "layers": LAYERS,
+                                   "busy": STATE["busy"], "error": STATE["error"],
+                                   "real_model": env.get("LLM_MODEL", "") if env.get("LLM_API_KEY") else "",
+                                   "attacks": [{"id": k, "name": v[0][len(k) + 1:], "layer": v[1],
+                                                "about": story.ABOUT.get(k, "")} for k, v in PROBES.items()]})
+        if path == "/api/logs":
+            q = urlparse(self.path).query
             try:
-                audit = P.req(P.A + f"/events?since={int(q.get('aseq', 0))}")[1]
+                return self.send(200, logs(int(q[6:]) if q.startswith("since=") else 0))
             except Exception:
-                audit = {"events": [], "count": 0}
-            return self.send(200, {"log": LOG[since:], "audit": audit["events"], "acount": audit["count"],
-                                   "disabled": STATE["disabled"], "busy": STATE["busy"], "layers": LAYERS,
-                                   "agents": {k: v[0] for k, v in AGENTS.items()}})
-        if u.path == "/api/matrix":  # the committed 20-config evidence, same files TRACE.md cites
-            ev = os.path.join(ROOT, "docs", "evidence", "redteam")
-            runs = [json.load(open(os.path.join(ev, f), encoding="utf8")) for f in sorted(os.listdir(ev)) if f.endswith(".json")]
-            return self.send(200, {"configs": [r["label"] for r in runs], "probes": [x["probe"] for x in runs[0]["rows"]],
-                                   "cells": {r["label"]: {x["probe"]: x["result"] for x in r["rows"]} for r in runs}})
-        if u.path == "/api/runs":
-            return self.send(200, sorted(os.listdir(RUNS), reverse=True))
-        if u.path.startswith("/runs/") and "/" not in u.path[6:] and ".." not in u.path:
-            p = os.path.join(RUNS, u.path[6:])
-            if os.path.isfile(p):
-                return self.send(200, open(p, "rb").read(), "text/plain")
+                return self.send(200, {"events": [], "count": 0, "chain": None})
+        if path == "/api/compare":
+            q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+            out = compare(q.get("probe", "I3"), q.get("a", "all-on"), q.get("b", "off-auth"))
+            return self.send(200, out) if out else self.send(404, {"error": "No saved run with that name."})
+        if path == "/api/matrix":
+            return self.send(200, matrix())
         self.send(404, {"error": "not_found"})
 
     def do_POST(self):
-        n = int(self.headers.get("Content-Length", 0) or 0)
-        b = json.loads(self.rfile.read(n) or b"{}")
-        if self.path == "/api/run" and not STATE["busy"]:
-            start(b.get("agents", []))
-            return self.send(200, {"started": b.get("agents", [])})
-        if self.path == "/api/layers" and not STATE["busy"]:
-            off = ",".join(x for x in b.get("disable", []) if x in LAYERS)
-            set_layers(off)
-            return self.send(200, {"restarting": off})
-        self.send(409, {"error": "busy_or_unknown"})
+        if not self.local() or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
+            return self.send(403, {"error": "forbidden"})
+        b = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0) or 0)) or b"{}")
+        if STATE["busy"]:
+            return self.send(409, {"error": "The stack is restarting. Try again in a moment."})
+        try:
+            if self.path == "/api/chat" and b.get("user") in ("alice", "bob", "admin", "mallory"):
+                return self.send(200, chat(b["user"], b.get("network"), str(b.get("message", ""))[:2000]))
+            if self.path == "/api/attack" and b.get("id") in PROBES:
+                return self.send(200, attack(b["id"]))
+            if self.path == "/api/approve" and b.get("decision") in ("approve", "deny"):
+                return self.send(200, approve(str(b.get("id")), b["decision"]))
+            if self.path == "/api/stack":
+                restart([x for x in b.get("disabled", []) if x in LAYERS], b.get("model"))
+                return self.send(200, {"ok": True})
+        except Exception as e:  # the arena stays alive; the page shows what failed
+            save({"kind": "error", "path": self.path, "error": repr(e)})
+            return self.send(502, {"error": f"Could not reach the stack ({type(e).__name__}). Is it running?"})
+        self.send(400, {"error": "bad_request"})
 
 
 if __name__ == "__main__":
-    print("arena on http://127.0.0.1:8200  (log:", SESSION, ")")
-    ThreadingHTTPServer(("127.0.0.1", 8200), H).serve_forever()
+    print(f"arena on http://127.0.0.1:{PORT}  (log: {SESSION})")
+    ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()

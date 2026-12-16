@@ -141,7 +141,8 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
   longer quarantined automatically.
 
 ## Residual risk (accepted, not fixed)
-- Approvals never expire and give the approver no context.
+- The approver sees the start of the user's message with addresses and long secrets masked; a short password typed
+  into the chat would still show. Pending approvals live in memory and are lost on restart.
 - Log integrity is checked in memory only, not against the file on disk.
 - The network context check is skipped after a restart (no baseline) and trusts `X-Forwarded-For`.
 - No personal-data check on input. The output filter is regex-based and encoding gets past it.

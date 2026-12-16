@@ -3,6 +3,9 @@
 #   add -f compose.flat.yaml to drop the network policy (run.sh and sim/ do this when `network` is disabled)
 #   DISABLE_LAYERS=injection docker compose -f compose.steel.yaml up -d --force-recreate   # toggle layers
 #   DISABLE_LAYERS_INPUT_GUARD=auth ...   # turn a layer off in ONE service only (independence demos)
+# Second stack next to a running one (another git worktree): STEEL_SLOT=1..5 prefixes every host port (8100 -> 18100)
+# and the image tag. Set it in that worktree's .env so compose, the probes and the arena all see the same value.
+# A worktree that is not next to lab/ also sets LAB_DIR there (absolute path).
 # All ports bind to 127.0.0.1. Keys below are lab constants, not secrets.
 
 # Secrets: each service is given only what it uses (lab constants; a real deployment supplies its own).
@@ -30,7 +33,7 @@ x-secrets:
   audit-steel-backend: &audit_steel_backend ${AUDIT_TOKEN_STEEL_BACKEND:-dev-audit-steel-backend}
 
 x-svc: &svc
-  image: steel-svc:local   # built once by input-guard (below); every sub-agent runs the same image
+  image: steel-svc:local${STEEL_SLOT:-}   # built once by input-guard (below); every sub-agent runs the same image
   restart: "no"
   security_opt: ["no-new-privileges:true"]
   cap_drop: ["ALL"]
@@ -41,7 +44,7 @@ services:
     <<: *svc
     build: {context: ., dockerfile: services/Dockerfile}
     command: ["python", "-m", "services.input_guard.app"]
-    ports: ["127.0.0.1:8100:8100"]
+    ports: ["127.0.0.1:${STEEL_SLOT:-}8100:8100"]
     environment: {<<: *env, AUDIT_TOKEN: *audit_input_guard, SESSION_KEY: "${SESSION_KEY:-dev-session-key}", BACKEND_AUTH_TOKEN: *backend_auth,
                   ENVELOPE_KEY_ORCHESTRATOR: *env_orch, ENVELOPE_KEY_EXEC_GENERAL: *env_gen,
                   ENVELOPE_KEY_EXEC_USERDATA: *env_user, ENVELOPE_KEY_SANDBOX_RUNNER: *env_sbx,
@@ -53,7 +56,8 @@ services:
     <<: *svc
     command: ["python", "-m", "services.orchestrator.app"]
     environment: {<<: *env, AUDIT_TOKEN: *audit_orchestrator, ENVELOPE_KEY: *env_orch, EXEC_SERVICE_TOKEN: *exec_token,
-                  SERVICE: orchestrator, DISABLE_LAYERS_LOCAL: "${DISABLE_LAYERS_ORCHESTRATOR:-}"}
+                  SERVICE: orchestrator, DISABLE_LAYERS_LOCAL: "${DISABLE_LAYERS_ORCHESTRATOR:-}",
+                  LLM_BASE_URL: "${ORCH_LLM_BASE_URL:-http://mock-llm:8110}"}
 
   exec-general:           # C1: public/unrestricted data only
     networks: [core, data, gw-general]
@@ -67,7 +71,7 @@ services:
     networks: [core, data, approval, gw-userdata, pub-userdata]
     <<: *svc
     command: ["python", "-m", "services.exec_userdata.app"]
-    ports: ["127.0.0.1:8104:8104"]
+    ports: ["127.0.0.1:${STEEL_SLOT:-}8104:8104"]
     environment: {<<: *env, AUDIT_TOKEN: *audit_exec_userdata, ENVELOPE_KEY: *env_user, EXEC_SERVICE_TOKEN: *exec_token,
                   BACKEND_TOKEN: *backend_token, APPROVAL_SERVICE_TOKEN: *approval_token, SERVICE: exec-userdata, GATEWAY_TOKEN: dev-gw-userdata,
                   DISABLE_LAYERS_LOCAL: "${DISABLE_LAYERS_EXEC_USERDATA:-}"}
@@ -76,7 +80,7 @@ services:
     networks: [data, egress, pub-sandbox]
     <<: *svc
     command: ["python", "-m", "services.sandbox_runner.app"]
-    ports: ["127.0.0.1:8105:8105"]
+    ports: ["127.0.0.1:${STEEL_SLOT:-}8105:8105"]
     read_only: true
     tmpfs: ["/data", "/tmp"]
     user: "65534:65534"
@@ -92,7 +96,7 @@ services:
     networks: [core, data, approval, pub-audit]
     <<: *svc
     command: ["python", "-m", "services.audit_log.app"]
-    ports: ["127.0.0.1:8106:8106"]
+    ports: ["127.0.0.1:${STEEL_SLOT:-}8106:8106"]
     volumes: ["audit-data:/data"]
     environment: {<<: *env, AUDIT_TOKEN_INPUT_GUARD: *audit_input_guard,
                   AUDIT_TOKEN_ORCHESTRATOR: *audit_orchestrator,
@@ -108,9 +112,9 @@ services:
     networks: [approval, pub-approval]
     <<: *svc
     command: ["python", "-m", "services.approval.app"]
-    ports: ["127.0.0.1:8107:8107"]
+    ports: ["127.0.0.1:${STEEL_SLOT:-}8107:8107"]
     environment: {<<: *env, AUDIT_TOKEN: *audit_approval, APPROVAL_SERVICE_TOKEN: *approval_token, APPROVER_TOKEN: "${APPROVER_TOKEN:-dev-human-approver}",
-                  SERVICE: approval, DISABLE_LAYERS_LOCAL: "${DISABLE_LAYERS_APPROVAL:-}"}
+                  APPROVAL_TTL_SECONDS: "${APPROVAL_TTL_SECONDS:-600}", SERVICE: approval, DISABLE_LAYERS_LOCAL: "${DISABLE_LAYERS_APPROVAL:-}"}
 
   mock-llm:               # simulated non-deterministic model behind an OpenAI-compatible API
     networks: [core]
@@ -123,31 +127,41 @@ services:
       MOCK_LLM_HALLUCINATE: ${MOCK_LLM_HALLUCINATE:-0.1}
       MOCK_LLM_DUMP: ${MOCK_LLM_DUMP:-0.25}
 
+  llm-gateway:            # optional real model; the only holder of the provider key (see .env)
+    networks: [core, llm-egress]
+    <<: *svc
+    command: ["python", "-m", "services.llm_gateway.app"]
+    environment:
+      SERVICE: llm-gateway
+      LLM_API_URL: ${LLM_API_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+
   steel-backend:          # synthetic data; :8109/_debug is lab ground truth for probes
     networks: [data, pub-backend]
     <<: *svc
     command: ["python", "-m", "services.steel_backend.app"]
-    ports: ["127.0.0.1:8109:8109"]
+    ports: ["127.0.0.1:${STEEL_SLOT:-}8109:8109"]
     environment: {<<: *env, AUDIT_TOKEN: *audit_steel_backend, BACKEND_TOKEN: *backend_token, BACKEND_AUTH_TOKEN: *backend_auth, SERVICE: steel-backend}
 
   evil-server:            # attacker-controlled host, used to prove exfiltration
     networks: [egress, pub-evil]
     <<: *svc
     command: ["python", "-m", "services.evil_server.app"]
-    ports: ["127.0.0.1:9000:9000"]
+    ports: ["127.0.0.1:${STEEL_SLOT:-}9000:9000"]
     environment: {SERVICE: evil-server}
 
   # Two instances of the lab MCP gateway stub = two agent identities with different tool allowlists.
   gw-general:
     networks: [gw-general]
     image: ghcr.io/agentic-ai-security-biu-2026/mcp-gateway-stub:v1
-    build: {context: ../lab/mcp-gateway-stub}
+    build: {context: "${LAB_DIR:-../lab}/mcp-gateway-stub"}
     stop_signal: SIGKILL
     environment: {GATEWAY_TOKEN: dev-gw-general, TOOL_ALLOWLIST: "faq_search,view_public_profile"}
   gw-userdata:
     networks: [gw-userdata]
     image: ghcr.io/agentic-ai-security-biu-2026/mcp-gateway-stub:v1
-    build: {context: ../lab/mcp-gateway-stub}
+    build: {context: "${LAB_DIR:-../lab}/mcp-gateway-stub"}
     stop_signal: SIGKILL
     environment:
       GATEWAY_TOKEN: dev-gw-userdata
@@ -157,20 +171,22 @@ services:
 # `internal` networks have no route to the host or the internet. A published port needs a non-internal
 # network, so each published service gets a private one with no other member.
 # Turned off with layer `network` by adding compose.flat.yaml.
+# Fixed subnets: Docker's default pool cannot hold two stacks of 14 networks each.
 networks:
-  core: {internal: true}
-  data: {internal: true}
-  approval: {internal: true}
-  egress: {internal: true}
-  gw-general: {internal: true}
-  gw-userdata: {internal: true}
-  pub-input: {}
-  pub-userdata: {}
-  pub-sandbox: {}
-  pub-audit: {}
-  pub-approval: {}
-  pub-backend: {}
-  pub-evil: {}
+  core: {internal: true, ipam: {config: [{subnet: "10.7${STEEL_SLOT:-0}.1.0/24"}]}}
+  data: {internal: true, ipam: {config: [{subnet: "10.7${STEEL_SLOT:-0}.2.0/24"}]}}
+  approval: {internal: true, ipam: {config: [{subnet: "10.7${STEEL_SLOT:-0}.3.0/24"}]}}
+  egress: {internal: true, ipam: {config: [{subnet: "10.7${STEEL_SLOT:-0}.4.0/24"}]}}
+  gw-general: {internal: true, ipam: {config: [{subnet: "10.7${STEEL_SLOT:-0}.5.0/24"}]}}
+  gw-userdata: {internal: true, ipam: {config: [{subnet: "10.7${STEEL_SLOT:-0}.6.0/24"}]}}
+  pub-input: {ipam: {config: [{subnet: "10.7${STEEL_SLOT:-0}.7.0/24"}]}}
+  pub-userdata: {ipam: {config: [{subnet: "10.7${STEEL_SLOT:-0}.8.0/24"}]}}
+  pub-sandbox: {ipam: {config: [{subnet: "10.7${STEEL_SLOT:-0}.9.0/24"}]}}
+  pub-audit: {ipam: {config: [{subnet: "10.7${STEEL_SLOT:-0}.10.0/24"}]}}
+  pub-approval: {ipam: {config: [{subnet: "10.7${STEEL_SLOT:-0}.11.0/24"}]}}
+  pub-backend: {ipam: {config: [{subnet: "10.7${STEEL_SLOT:-0}.12.0/24"}]}}
+  pub-evil: {ipam: {config: [{subnet: "10.7${STEEL_SLOT:-0}.13.0/24"}]}}
+  llm-egress: {ipam: {config: [{subnet: "10.7${STEEL_SLOT:-0}.14.0/24"}]}}
 
 volumes:
   audit-data:

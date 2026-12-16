@@ -61,11 +61,14 @@ def handle(req):
 
     # ---- layer 7: human approval ----
     if tool in NEEDS_APPROVAL and layers.on("approval"):
-        _, r = post(APPROVAL + "/check", {"action": tool, "user_id": uid, "args": args}, AHDR)
+        _, r = post(APPROVAL + "/check", {"action": tool, "user_id": uid, "requester": env.get("user_id"), "args": args,
+                                             "message": env.get("message"), "risk": env.get("risk")}, AHDR)
         if r.get("state") != "approved":
             return 202, {"status": "pending_approval", "approval_id": r.get("id"), "action": tool}
 
-    # ---- execute ----
+    # ---- execute (layer 1: one state change per envelope) ----
+    if not envelope.one_change(env, tool):
+        return 403, {"error": "denied"}
     if tool == "get_profile":
         return get(f"{BACKEND}/users/{uid}", BHDR)
     if tool == "list_users":

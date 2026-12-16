@@ -8,7 +8,7 @@ import sys
 import urllib.error
 import urllib.request
 
-BASE = os.environ.get("APPROVAL_URL", "http://127.0.0.1:8107")
+BASE = os.environ.get("APPROVAL_URL", "http://127.0.0.1:%s8107" % os.environ.get("STEEL_SLOT", ""))
 TOKEN = os.environ.get("APPROVER_TOKEN", "dev-human-approver")
 
 

@@ -11,7 +11,7 @@
    4. `sandbox` — risky tool bodies run in `sandbox-runner` under an OpenShell-shaped policy (`policy/steel-c2.yaml`: paths, processes, egress, http). One layer.
    5. `output` — output guard redacts hashes, tokens, phones and anyone else's email; the edge service applies it to every reply, so the orchestrator cannot skip it.
    6. `audit` — hash-chained append-only log, critical events from every service, burst / sensitive-after-anomaly alerts.
-   7. `approval` — password reset and email change wait for a human (`tools/approve.py`); approval is bound to action+user+exact args and single-use; agents cannot call `/decide`.
+   7. `approval` — password reset and email change wait for a human (`tools/approve.py`); approval is bound to requester+action+target+exact args, single-use and expires; agents cannot call `/decide`.
    Always on, not counted as layers: each service holds only its own secrets and envelope key, and writes to the audit log with its own token.
    Sub-agents: **input** (A: layers 1-3) → **orchestrator** → **tools** (C1 general/public, C2 user-data + sandbox) → **output** (D: layers 5-7 incl. audit-log and approval services).
 6. **Most critical layer for this sector:** `approval` + `auth` — account takeover via password reset is the worst outcome and both hold even when the model is fully fooled.
