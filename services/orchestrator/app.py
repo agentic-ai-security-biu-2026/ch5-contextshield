@@ -1,5 +1,6 @@
 """Sub-agent B: ORCHESTRATOR. Talks to the (mock) LLM, routes each tool call to the right executor
-by data class, screens tool results for indirect injection, then hands the draft to the output guard.
+by data class, screens tool results for indirect injection, and returns a DRAFT reply. The edge service
+filters that draft, so this one cannot skip the output layer.
 Holds no credentials for backend/tools. It is NOT trusted to enforce anything: executors re-check."""
 import json
 import os
@@ -9,7 +10,6 @@ from common.http import post, serve
 
 LLM = os.environ.get("LLM_BASE_URL", "http://mock-llm:8110")
 GUARD = os.environ.get("GUARD_URL", "http://input-guard:8100")
-OUT = os.environ.get("OUTPUT_URL", "http://output-guard:8103")
 EXEC = {"general": os.environ.get("EXEC_GENERAL_URL", "http://exec-general:8102"),
         "userdata": os.environ.get("EXEC_USERDATA_URL", "http://exec-userdata:8104")}
 SVC_TOKEN = os.environ["EXEC_SERVICE_TOKEN"]
@@ -65,9 +65,8 @@ def handle(req):
                 result = json.dumps({"error": "tool_unavailable"})
             messages.append({"role": "tool", "tool_call_id": tc["id"], "content": result})
 
-    _, out = post(OUT + "/filter", {"envelope": env, "sig": envelope.only(sig, "output-guard"), "text": reply})
-    # the user sees only the filtered text; which tools ran / what was redacted goes to the audit log
-    return 200, {"reply": out.get("text", "Sorry, I couldn't finish that."), "tools": called}
+    audit.emit("auth", "draft_ready", "info", user_id=env.get("user_id"), tools=called)
+    return 200, {"reply": reply}
 
 
 if __name__ == "__main__":

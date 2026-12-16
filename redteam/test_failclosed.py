@@ -26,8 +26,6 @@ def run_turn(scan_response):
             return 200, {"choices": [{"message": {"content": None, "tool_calls": [call]}}]}
         if url.endswith("/scan"):
             return scan_response
-        if url.endswith("/filter"):
-            return 200, {"text": payload["text"]}
         return 200, {"bio": "UNSCREENED"}  # the executor
 
     env, sig = envelope.sign({"user_id": "u_alice", "role": "user"})

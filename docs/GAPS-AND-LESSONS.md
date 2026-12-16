@@ -17,7 +17,7 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 | G6 | Every service held every secret | Critical | Fixed |
 | G7 | No network separation between services | High | Fixed, with a residual |
 | G8 | The audit log accepted events from anyone | High | Fixed |
-| G9 | Output filtering depended on the untrusted orchestrator | Medium | Open |
+| G9 | Output filtering depended on the untrusted orchestrator | Medium | Fixed |
 | G10 | Policy rules declared but not enforced | Medium | Open |
 
 ## G1. Redirects bypassed the sandbox egress rule
@@ -107,11 +107,20 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 - **What the fix taught us:** our new probes wrote to the service directly and made check D1 report a trail with the
   audit layer switched off. The log service now honours the toggle itself.
 
-## G9 and G10
-Found by reading the code. Not yet fixed.
+## G9. Output filtering depended on the untrusted orchestrator
+- **What was missing:** the orchestrator, which handles model output, was also the one that called the output filter.
+  The edge then relayed its whole response, including fields the filter never saw.
+- **How we found it:** asking, for each layer, which service decides whether it runs.
+- **Impact (shown offline):** `redteam/test_edge.py` scripts a compromised orchestrator; on the old code a password
+  hash reached the user as a reply, in an extra field, in an error body and with the filter down (4 of 4).
+- **Fix:** the input guard calls the filter, builds a new response from the filtered text only, and does not forward
+  the output guard's signature to the orchestrator.
+- **Trade-off:** the edge service does more, and it already holds identity. The tool list is no longer returned to the
+  client (it goes to the audit log).
+- **Still true:** screening of tool results is called by the orchestrator, because the tool loop lives there.
 
-- **G9:** the orchestrator calls the output filter itself, so a compromised orchestrator can skip it.
-- **G10:** `processes.allow` and `http.methods` are in the policy file but never read.
+## G10. Policy rules declared but not enforced
+Found by reading the code. Not yet fixed: `processes.allow` and `http.methods` are in the policy file but never read.
 
 ## Residual risk (accepted, not fixed)
 - Approvals never expire and give the approver no context.
@@ -133,3 +142,4 @@ Found by reading the code. Not yet fixed.
 5. **A green matrix only covers the attacker you imagined.** Our probes were written from the same assumptions as the
    code: the attacker was outside, talking to the chat, while every service was healthy (G3, G6).
 6. **Missing configuration should stop the service,** not fall back to a default (G6).
+7. **Ask who switches each control on.** A filter called by the component it guards against is optional (G9).
