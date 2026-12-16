@@ -35,7 +35,10 @@ def handle(req):
     env, tool, args = b.get("envelope") or {}, b.get("tool"), dict(b.get("args") or {})
     ok, why = envelope.verify(b.get("envelope"), b.get("sig"), max_uses=8)
     if not ok:
-        return deny("auth", "c2_bad_envelope", env, tool, 401, reason=why)
+        # the name inside a rejected envelope is only a claim: recording it as user_id would let a forger get the
+        # real user quarantined
+        audit.emit("auth", "c2_bad_envelope", "deny", claimed_user=env.get("user_id"), tool=tool, reason=why)
+        return 401, {"error": "denied"}
 
     # ---- layer 1: tool authz at the gateway + ownership ----
     if layers.on("auth"):

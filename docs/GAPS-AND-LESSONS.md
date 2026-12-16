@@ -75,6 +75,10 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 - **What the fix taught us:** an editing mistake first gave the approval tokens to the input guard. It surfaced at
   once only because the approval service, now without a default, refused to start.
 
+**Found while verifying G6 (part of G8):** the user-data executor logged the name inside a *rejected* envelope as if
+it were verified. Probe K2 forged `u_admin` envelopes, and check L8 then showed the real admin locked out (`429`).
+The name is now recorded as `claimed_user`, which the circuit breaker does not count.
+
 ## G7 to G10
 Found by reading the code. Not yet fixed.
 
