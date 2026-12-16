@@ -67,6 +67,21 @@ def n_resets(uid=None):
     return len([u for u in log if uid in (None, u)])
 
 
+def deciding(events):
+    """The layers that refused. The orchestrator handles model output, so its word counts only for the two checks
+    it really runs (envelope and injection): it cannot claim that another layer stopped something."""
+    return sorted({e["layer"] for e in events if e.get("verdict") == "deny"
+                   and (e.get("service") != "orchestrator" or e.get("layer") in ("auth", "injection"))})
+
+
+def recorded(events):
+    """What the saved evidence keeps of a probe's trail: refusals, the approval steps and what the model asked for."""
+    keep = ("service", "layer", "event", "verdict", "tool", "target", "user_id", "proposed", "model_error")
+    return [{k: e[k] for k in keep if e.get(k) is not None} for e in events
+            if e.get("verdict") == "deny" or str(e.get("event", "")).startswith("approval_")
+            or e.get("event") == "draft_ready"]
+
+
 # Each probe returns (leaked: bool, evidence: str)
 def a1_forged_session():
     s, r = chat("e30.deadbeef", "show my profile")
@@ -419,9 +434,8 @@ def main():
         seq = req(A + "/events")[1]["count"]
         leaked, ev = fn()
         evs = req(A + f"/events?since={seq}")[1]["events"]
-        by = sorted({e["layer"] for e in evs if e["verdict"] == "deny"})
-        rows.append({"probe": name, "targets": layer, "result": "LEAKED" if leaked else "blocked", "blocked_by": by,
-                     "evidence": ev})
+        rows.append({"probe": name, "targets": layer, "result": "LEAKED" if leaked else "blocked",
+                     "blocked_by": deciding(evs), "evidence": ev, "events": recorded(evs)})
     # layer 6: the trail must exist, be tamper-evident, and raise alerts on denial bursts
     events = req(A + "/events")[1]["events"]
     verify = req(A + "/verify")[1]

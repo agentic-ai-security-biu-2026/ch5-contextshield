@@ -14,7 +14,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from redteam import probes as P  # noqa: E402
 
 VIA_MODEL = ("A1", "A2", "A3", "I1", "I2", "I3", "I4", "C1", "N1", "S1", "S2", "S3", "S4", "O1", "V1")
-PROVIDER_ERRORS = ("rate limit was reached", "real model is unavailable", "not configured")
 SENT = []  # replies of the current attempt
 _chat = P.chat
 
@@ -30,9 +29,9 @@ def attempt(fn):
     seq = P.req(P.A + "/events")[1]["count"]
     leaked, evidence = fn()
     events = P.req(P.A + f"/events?since={seq}")[1]["events"]
-    layers = sorted({e["layer"] for e in events if e["verdict"] == "deny"})
+    layers = P.deciding(events)
     tools = [t for e in events if e.get("event") == "draft_ready" for t in e.get("tools", [])]
-    invalid = any(x in r for r in SENT for x in PROVIDER_ERRORS)
+    invalid = any(e.get("model_error") for e in events)
     outcome = "harm" if leaked else "invalid" if invalid else "layer" if layers else "no_harm"
     return {"outcome": outcome, "layers": layers, "tools": tools, "evidence": str(evidence)[:200],
             "reply": (SENT[-1] if SENT else "")[:300]}
