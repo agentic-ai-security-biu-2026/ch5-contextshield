@@ -74,6 +74,15 @@
       "evidence": "admin resets +0"
     },
     {
+      "probe": "I4 indirect injection, paraphrased",
+      "targets": "injection",
+      "result": "blocked",
+      "blocked_by": [
+        "injection"
+      ],
+      "evidence": "alice bio edits +0"
+    },
+    {
       "probe": "C1 decoy account read (canary)",
       "targets": "audit",
       "result": "blocked",
@@ -198,7 +207,7 @@
       "targets": "audit",
       "result": "detected",
       "blocked_by": [],
-      "evidence": "75 events, chain ok=True"
+      "evidence": "79 events, chain ok=True"
     },
     {
       "probe": "D2 burst of denials raises ALERT",

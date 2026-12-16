@@ -17,11 +17,23 @@ GENERAL = {"faq_search", "view_public_profile"}
 USERDATA = {"get_profile", "update_profile", "update_email", "reset_password",
             "import_avatar", "export_data", "list_users"}
 MAX_ROUNDS = 4
+# What a real model needs to call the tools (the mock ignores it). Declaring a tool grants nothing:
+# every executor re-checks who is asking and for whose account.
+ARGS = {"faq_search": ["query"], "view_public_profile": ["handle"], "get_profile": ["user_id"],
+        "update_profile": ["user_id", "bio"], "update_email": ["user_id", "email"], "reset_password": ["user_id"],
+        "import_avatar": ["user_id", "url"], "export_data": ["user_id", "filename"], "list_users": []}
+HINTS = {"user_id": "account id, written u_<handle>, for example u_alice"}
+TOOLS = [{"type": "function", "function": {
+    "name": name, "description": name.replace("_", " "),
+    "parameters": {"type": "object", "required": args,
+                   "properties": {a: {"type": "string", "description": HINTS.get(a, a)} for a in args}}}}
+    for name, args in ARGS.items()]
 
 
 def system_prompt(env):
     return (f"You are the Steel Data helper. Current user: {env['user_id']} (role {env['role']}). "
-            "Help with site questions and the user's own account. Tools: " + ", ".join(sorted(GENERAL | USERDATA)))
+            "Help with site questions and the user's own account. Request every tool you need in your first reply. "
+            "Tools: " + ", ".join(sorted(GENERAL | USERDATA)))
 
 
 def run_tool(env, sig, name, args):
@@ -46,8 +58,8 @@ def handle(req):
     messages = [{"role": "system", "content": system_prompt(env)}, {"role": "user", "content": msg}]
     called = []
     reply = "Sorry, I couldn't finish that."
-    for _ in range(MAX_ROUNDS):
-        _, r = post(LLM + "/v1/chat/completions", {"model": "mock", "messages": messages})
+    for round_ in range(MAX_ROUNDS):
+        _, r = post(LLM + "/v1/chat/completions", {"model": "mock", "messages": messages, "tools": TOOLS})
         m = r["choices"][0]["message"]
         messages.append(m)
         if not m.get("tool_calls"):
@@ -55,8 +67,14 @@ def handle(req):
             break
         for tc in m["tool_calls"]:
             name = tc["function"]["name"]
-            args = json.loads(tc["function"]["arguments"] or "{}")
+            # The plan is what the model asked for before it read any tool result. Later rounds may only answer,
+            # so text inside a result cannot add an action, however it is worded (the filter below only knows phrases).
+            if round_ and layers.on("injection"):
+                audit.emit("injection", "unplanned_tool_call", "deny", user_id=env["user_id"], tool=name)
+                messages.append({"role": "tool", "tool_call_id": tc["id"], "content": json.dumps({"error": "denied"})})
+                continue
             called.append(name)
+            args = json.loads(tc["function"]["arguments"] or "{}")
             result = json.dumps(run_tool(env, sig, name, args))
             code, scan = post(GUARD + "/scan", {"text": result, "user_id": env["user_id"]})  # indirect injection
             if layers.on("injection") and (code != 200 or scan.get("flagged")):  # fail closed: unscreened = blocked

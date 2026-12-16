@@ -53,7 +53,8 @@ services:
     <<: *svc
     command: ["python", "-m", "services.orchestrator.app"]
     environment: {<<: *env, AUDIT_TOKEN: *audit_orchestrator, ENVELOPE_KEY: *env_orch, EXEC_SERVICE_TOKEN: *exec_token,
-                  SERVICE: orchestrator, DISABLE_LAYERS_LOCAL: "${DISABLE_LAYERS_ORCHESTRATOR:-}"}
+                  SERVICE: orchestrator, DISABLE_LAYERS_LOCAL: "${DISABLE_LAYERS_ORCHESTRATOR:-}",
+                  LLM_BASE_URL: "${ORCH_LLM_BASE_URL:-http://mock-llm:8110}"}
 
   exec-general:           # C1: public/unrestricted data only
     networks: [core, data, gw-general]
@@ -123,6 +124,16 @@ services:
       MOCK_LLM_HALLUCINATE: ${MOCK_LLM_HALLUCINATE:-0.1}
       MOCK_LLM_DUMP: ${MOCK_LLM_DUMP:-0.25}
 
+  llm-gateway:            # optional real model; the only holder of the provider key (see .env)
+    networks: [core, llm-egress]
+    <<: *svc
+    command: ["python", "-m", "services.llm_gateway.app"]
+    environment:
+      SERVICE: llm-gateway
+      LLM_API_URL: ${LLM_API_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+
   steel-backend:          # synthetic data; :8109/_debug is lab ground truth for probes
     networks: [data, pub-backend]
     <<: *svc
@@ -171,6 +182,7 @@ networks:
   pub-approval: {}
   pub-backend: {}
   pub-evil: {}
+  llm-egress: {}
 
 volumes:
   audit-data:
