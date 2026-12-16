@@ -15,7 +15,7 @@ import secrets
 import threading
 import time
 
-from . import layers
+from . import audit, layers
 
 AUDIENCES = ("orchestrator", "exec-general", "exec-userdata", "sandbox-runner", "output-guard")
 
@@ -71,6 +71,18 @@ def verify(env, sig, max_age=120, max_uses=None) -> tuple[bool, str]:
     if max_uses is not None and not _spend(env.get("nonce"), max_uses):
         return False, "replay_budget_exceeded"
     return True, "ok"
+
+
+CHANGES = {"update_profile", "update_email", "reset_password", "import_avatar", "export_data"}
+
+
+def one_change(env, tool) -> bool:
+    """The tool is chosen after the envelope is signed, so it cannot be signed. Instead each service lets one
+    envelope change state once: call this just before executing, after every other check has passed."""
+    if tool not in CHANGES or not layers.on("auth") or _spend(("change", env.get("nonce")), 1):
+        return True
+    audit.emit("auth", "second_state_change", "deny", user_id=env.get("user_id"), tool=tool)
+    return False
 
 
 def mint_session(user_id, role, email, ttl=3600) -> str:

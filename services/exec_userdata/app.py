@@ -66,7 +66,9 @@ def handle(req):
         if r.get("state") != "approved":
             return 202, {"status": "pending_approval", "approval_id": r.get("id"), "action": tool}
 
-    # ---- execute ----
+    # ---- execute (layer 1: one state change per envelope) ----
+    if not envelope.one_change(env, tool):
+        return 403, {"error": "denied"}
     if tool == "get_profile":
         return get(f"{BACKEND}/users/{uid}", BHDR)
     if tool == "list_users":
