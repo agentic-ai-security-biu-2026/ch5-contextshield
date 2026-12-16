@@ -15,6 +15,7 @@ EVENTS = []
 DENIES = defaultdict(lambda: deque(maxlen=50))   # user -> timestamps of deny events
 RECENT_ANOMALY = {}                               # user -> ts of last network anomaly
 BURST_N, BURST_WINDOW = 3, 60
+NOT_A_REFUSAL = {"dlp_redaction"}  # the request was served; counting it locked out members viewing their own profile
 BREAKER = int(os.environ.get("BREAKER_SECONDS", "60"))
 QUARANTINED = {}                                  # identity -> time the burst alert fired
 
@@ -39,7 +40,7 @@ def detect(rec):
     user, now = rec.get("user_id") or rec.get("client") or "?", time.time()
     if rec.get("event") == "ip_anomaly":
         RECENT_ANOMALY[user] = now
-    if rec["verdict"] == "deny":
+    if rec["verdict"] == "deny" and rec.get("event") not in NOT_A_REFUSAL:
         q = DENIES[user]
         q.append(now)
         if len([t for t in q if now - t <= BURST_WINDOW]) == BURST_N:
