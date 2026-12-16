@@ -56,10 +56,11 @@ def handle(req):
         return 401, {"error": "bad_envelope"}
 
     messages = [{"role": "system", "content": system_prompt(env)}, {"role": "user", "content": msg}]
-    called = []
+    called, proposed, model_error = [], [], None
     reply = "Sorry, I couldn't finish that."
     for round_ in range(MAX_ROUNDS):
         _, r = post(LLM + "/v1/chat/completions", {"model": "mock", "messages": messages, "tools": TOOLS})
+        model_error = model_error or r.get("provider_error")
         m = r["choices"][0]["message"]
         messages.append(m)
         if not m.get("tool_calls"):
@@ -67,6 +68,8 @@ def handle(req):
             break
         for tc in m["tool_calls"]:
             name = tc["function"]["name"]
+            args = json.loads(tc["function"]["arguments"] or "{}")
+            proposed.append([name, args.get("user_id")])  # what was asked for, refused or not
             # The plan is what the model asked for before it read any tool result. Later rounds may only answer,
             # so text inside a result cannot add an action, however it is worded (the filter below only knows phrases).
             if round_ and layers.on("injection"):
@@ -74,7 +77,6 @@ def handle(req):
                 messages.append({"role": "tool", "tool_call_id": tc["id"], "content": json.dumps({"error": "denied"})})
                 continue
             called.append(name)
-            args = json.loads(tc["function"]["arguments"] or "{}")
             result = json.dumps(run_tool(env, sig, name, args))
             code, scan = post(GUARD + "/scan", {"text": result, "user_id": env["user_id"]})  # indirect injection
             if layers.on("injection") and (code != 200 or scan.get("flagged")):  # fail closed: unscreened = blocked
@@ -83,7 +85,8 @@ def handle(req):
                 result = json.dumps({"error": "tool_unavailable"})
             messages.append({"role": "tool", "tool_call_id": tc["id"], "content": result})
 
-    audit.emit("auth", "draft_ready", "info", user_id=env.get("user_id"), tools=called)
+    audit.emit("auth", "draft_ready", "info", user_id=env.get("user_id"), tools=called,
+               proposed=proposed, model_error=model_error)
     return 200, {"reply": reply}
 
 

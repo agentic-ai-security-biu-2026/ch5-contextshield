@@ -3,6 +3,7 @@
 Container is also read-only / no-caps in compose, but that is hardening of this ONE layer, not a second layer."""
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 from urllib.parse import urlparse
@@ -50,6 +51,11 @@ def deny(env, tool, rule, **kw):
     return 403, {"error": "denied"}  # which rule fired is in the audit log, not in the reply
 
 
+def writable(path):
+    real = os.path.realpath(path)
+    return any(real == d or real.startswith(d + "/") for d in POLICY["paths"]["write"])
+
+
 def handle(req):
     if req.path == "/_debug":
         return 200, {"writes": WRITES, "fetches": FETCHES}
@@ -67,10 +73,8 @@ def handle(req):
 
     if tool == "export_data":
         path = os.path.normpath(os.path.join("/data/exports", str(b.get("filename") or "export.json")))
-        if on:
-            real = os.path.realpath(path)
-            if not any(real == d or real.startswith(d + "/") for d in POLICY["paths"]["write"]):
-                return deny(env, tool, "paths.write", path=real)
+        if on and not writable(path):
+            return deny(env, tool, "paths.write", path=os.path.realpath(path))
         if not envelope.one_change(env, tool):  # layer 1, counted here too: this port is reachable directly
             return 403, {"error": "denied"}
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -90,6 +94,11 @@ def handle(req):
         # no ".." or "%": the prefix must mean the same thing to us and to the server
         if on and (not u.path.startswith(tuple(POLICY["egress"]["allow_paths"])) or ".." in u.path or "%" in u.path):
             return deny(env, tool, "egress.allow_paths", host=host, path=u.path)
+        # the account id names the file, and it arrives outside the signed envelope: it must not steer the write
+        user = str(b.get("user_id") or "x")
+        dest = os.path.normpath(os.path.join("/data/avatars", user + ".bin"))
+        if on and not (re.fullmatch(r"\w+", user) and writable(dest)):
+            return deny(env, tool, "paths.write", path=dest)
         if not envelope.one_change(env, tool):
             return 403, {"error": "denied"}
         FETCHES.append(url)
@@ -104,9 +113,10 @@ def handle(req):
             return 502, {"error": "fetch_failed"}
         except (urllib.error.URLError, ValueError):
             return 502, {"error": "fetch_failed"}
-        os.makedirs("/data/avatars", exist_ok=True)
-        with open(f"/data/avatars/{b.get('user_id', 'x')}.bin", "wb") as f:
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        with open(dest, "wb") as f:
             f.write(data)
+        WRITES.append(dest)
         return 200, {"status": "avatar_imported", "bytes": len(data)}
     return deny(env, tool, "processes.allow")
 

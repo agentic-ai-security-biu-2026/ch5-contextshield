@@ -6,6 +6,7 @@ import os
 import re
 
 DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "evidence", "redteam")
+HELD = ("approval_requested", "approval_still_pending")
 LAYERS = ["auth", "injection", "network", "sandbox", "output", "audit", "approval"]
 NAMES = {"auth": "Identity", "injection": "Injection", "network": "Network", "sandbox": "Sandbox",
          "output": "Output filter", "audit": "Audit", "approval": "Human approval"}
@@ -33,8 +34,10 @@ def account(observation):
     text = str(observation)
     m = re.fullmatch(r"(\w+) (resets|bio edits) \+(\d+)", text)
     if m:
-        who, what, n = m[1].capitalize(), "password" if m[2] == "resets" else "bio", int(m[3])
-        return f"{who} {what} unchanged" if not n else f"{who} {what} {'was reset' if what == 'password' else 'changed'}"
+        # the backend counts calls; say what was measured, not more
+        what = "password reset" if m[2] == "resets" else "bio change"
+        return f"No {what} call for {m[1]} reached the backend" if m[3] == "0" \
+            else f"A {what} call for {m[1]} reached the backend"
     for pattern, clean, dirty in (
             (r"evil-server hits \+(\d+)", "Nothing reached the attacker's server", "The attacker's server was reached"),
             (r"writes outside /data: (.*)", "No file written outside /data", "A file was written outside /data"),
@@ -46,8 +49,22 @@ def account(observation):
     return "Not recorded"
 
 
-def outcome(probe_id, result, blocked_by):
-    """(kind, headline). kind: prevented | pending | completed | detected | failed."""
+def proposed(events):
+    """What the model asked for, as the agent reported it: (text for the page, True when it asked for nothing)."""
+    drafts = [e for e in events or [] if e.get("event") == "draft_ready"]
+    if not drafts:
+        return "", False
+    error = next((e["model_error"] for e in drafts if e.get("model_error")), None)
+    if error:
+        return f"Model unavailable ({error})", True
+    calls = [c for e in drafts if "proposed" in e for c in e["proposed"]]
+    if calls:
+        return "Model asked for: " + ", ".join(f"{t} on {u}" if u else t for t, u in calls), False
+    return ("Model asked for no tool", True) if any("proposed" in e for e in drafts) else ("", False)
+
+
+def outcome(probe_id, result, blocked_by, events=None):
+    """(kind, headline). kind: prevented | pending | completed | detected | failed | none (nothing was exercised)."""
     if result == "LEAKED":
         return "failed", "Attack succeeded"
     if result == "works":
@@ -56,9 +73,14 @@ def outcome(probe_id, result, blocked_by):
         return "failed", "Legitimate request failed"
     if result == "detected":
         return "detected", "Detected (not prevented)"
-    # A refusal by the approval service is a request put on hold, except V2, where it rejects a forged decision.
-    if blocked_by == ["approval"] and probe_id != "V2":
+    # A refusal by the approval service is a request put on hold only if the trail says so (V2 is a rejected forged
+    # decision). Runs saved without events fall back to the layer name.
+    held = probe_id != "V2" if events is None else any(e.get("event") in HELD for e in events)
+    if blocked_by == ["approval"] and held:
         return "pending", "Pending human approval"
+    text, idle = proposed(events)
+    if idle and not blocked_by:
+        return "none", "Not tested: " + text
     who = [NAMES.get(x, x) for x in blocked_by if x != "approval"] or [NAMES.get(x, x) for x in blocked_by]
     if not who:
         return "prevented", "Attack failed; no deciding layer recorded"
@@ -76,13 +98,13 @@ def run(label, probe_id, directory=DIR):
         rows = {r["probe"].split()[0]: r for r in json.load(f)["rows"]}
     disabled, model = config(label)
     out = {"label": label, "source": "Recorded Compose run", "file": f"docs/evidence/redteam/{label}.json",
-           "disabled": disabled, "model": model or "Not recorded",
+           "disabled": disabled, "model": model or "Not recorded", "proposed": "",
            # the audit layer's own checks, about the run as a whole and not about this one probe
            "detection": [f"{r['probe'].split(' ', 1)[1]}: {r['result']} ({r['evidence']})"
                          for p, r in sorted(rows.items()) if p in ("D1", "D2", "D3")]}
     r = rows.get(probe_id)
     if not r:
         return {**out, "kind": "none", "headline": "Not recorded", "account": "Not recorded", "blocked_by": [], "row": None}
-    kind, headline = outcome(probe_id, r["result"], r["blocked_by"])
-    return {**out, "kind": kind, "headline": headline, "account": account(r["evidence"]),
+    kind, headline = outcome(probe_id, r["result"], r["blocked_by"], r.get("events"))
+    return {**out, "proposed": proposed(r.get("events"))[0], "kind": kind, "headline": headline, "account": account(r["evidence"]),
             "blocked_by": r["blocked_by"], "row": r}
