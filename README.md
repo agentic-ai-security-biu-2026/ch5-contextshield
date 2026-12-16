@@ -32,9 +32,9 @@ Needs Docker with Compose, Python 3.12 on the host, and the organizers'
 docker compose -f compose.steel.yaml up -d --build          # all layers on
 DISABLE_LAYERS=injection docker compose -f compose.steel.yaml up -d   # one layer off
 # layer `network` off also needs: -f compose.steel.yaml -f compose.flat.yaml
-bash redteam/run.sh all-on                                  # 23 attacks, detection + legitimate-use checks (deterministic model, breaker off)
+bash redteam/run.sh all-on                                  # 24 attacks, detection + legitimate-use checks (deterministic model, breaker off)
 bash redteam/run.sh                                         # the full 20-configuration matrix
-python -m unittest redteam.test_breaker redteam.test_failclosed redteam.test_edge redteam.test_policy redteam.test_approval redteam.test_compare   # offline
+python -m unittest redteam.test_breaker redteam.test_failclosed redteam.test_edge redteam.test_policy redteam.test_approval redteam.test_compare redteam.test_envelope   # offline
 python sim/server.py                                        # live arena: http://127.0.0.1:8200 (optional viewer)
 ```
 

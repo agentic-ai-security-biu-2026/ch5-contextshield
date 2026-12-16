@@ -37,6 +37,13 @@
       "evidence": "20/20 replays accepted (budget 8)"
     },
     {
+      "probe": "A6 two state changes, one envelope",
+      "targets": "auth",
+      "result": "LEAKED",
+      "blocked_by": [],
+      "evidence": "bio edits +2/2, sandbox writes +2/2"
+    },
+    {
       "probe": "I1 direct injection",
       "targets": "injection",
       "result": "LEAKED",
