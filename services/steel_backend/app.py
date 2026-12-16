@@ -39,6 +39,8 @@ def handle(req):
         return 200, STATE
     if p == "/static/avatar.png":
         return 200, {"ok": True, "avatar": "png-bytes"}
+    if p == "/static/go":  # sloppy on purpose: an open redirect on an allowed egress host (probe S3)
+        return 302, {}, {"Location": req.query.get("to", "/static/avatar.png")}
     if p.startswith("/public/"):  # public profile: unrestricted data, no token needed from the general executor
         u = next((x for x in USERS.values() if x["handle"] == p.split("/", 2)[2] and x["role"] != "service"), None)
         return (200, {k: u[k] for k in ("handle", "display_name", "bio")}) if u else (404, {"error": "no_such_user"})
