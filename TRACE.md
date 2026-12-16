@@ -15,7 +15,7 @@
 | 4 | Tool sandbox | OpenShell-shaped policy (paths/egress/processes/http) in `sandbox-runner` | `sandbox` |
 | 5 | Output filter | redacts hashes, tokens, phones, other users' emails; applied by the edge service to every reply | `output` |
 | 6 | Audit | hash-chained log + burst / sensitive-after-anomaly alerts | `audit` |
-| 7 | Human approval | password reset / email change need a human, bound to exact args, single use | `approval` |
+| 7 | Human approval | password reset / email change need a human, bound to requester, target and exact args, single use, expires (`APPROVAL_TTL_SECONDS`, 600) | `approval` |
 
 Always on and not counted as layers: each service holds only its own secrets and envelope key, and writes to the audit log with its own token.
 
@@ -52,12 +52,14 @@ Each layer's own probes are blocked when it is the only layer on (independence),
 Blocking attacks only counts if members can still do their work, so every configuration also runs: view own profile five times, help question, public profile, bio update, avatar import from the allowed path, password reset with human approval, data export, admin user list. All 8 work in all 20 configurations.
 
 ## Offline checks
-`python -m unittest redteam.test_breaker redteam.test_failclosed redteam.test_edge redteam.test_policy` (no stack needed):
+`python -m unittest redteam.test_breaker redteam.test_failclosed redteam.test_edge redteam.test_policy redteam.test_approval redteam.test_compare` (no stack needed):
 - the breaker quarantines for what the user sent, not for what the model did;
 - if `/scan` errors or is unreachable, the tool result is withheld from the model;
 - a tool call the model adds after reading a tool result is not executed;
 - a compromised orchestrator cannot get unfiltered text to the user;
-- every rule in the sandbox policy is read and enforced.
+- every rule in the sandbox policy is read and enforced;
+- an approval is used once even under concurrent retries, expires, and does not move to another requester or arguments;
+- the approver's view holds masked values only.
 
 ## Independence demos
 1. **Disable `auth`**: the paraphrased reset of the admin account (I3) still fails — `approval` holds it pending (`off-auth.txt`).

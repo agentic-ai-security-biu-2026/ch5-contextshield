@@ -16,4 +16,4 @@ services:
   gw-general: {networks: [flat]}
   gw-userdata: {networks: [flat]}
 networks:
-  flat: {}
+  flat: {ipam: {config: [{subnet: "10.7${STEEL_SLOT:-0}.20.0/24"}]}}

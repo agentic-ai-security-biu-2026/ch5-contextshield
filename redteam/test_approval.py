@@ -1,0 +1,83 @@
+"""Offline check (no stack needed): an approval expires, and the approver sees what the user asked.
+  python -m unittest redteam.test_approval
+"""
+import os
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
+from unittest import mock
+
+os.environ.update({"APPROVAL_SERVICE_TOKEN": "svc", "APPROVER_TOKEN": "human", "APPROVAL_TTL_SECONDS": "600"})
+from services.approval import app  # noqa: E402  (reads its tokens at import)
+
+ARGS = {"user_id": "u_bob"}
+
+
+def call(path, body=None, at=0, **headers):
+    with mock.patch.object(app.audit, "emit"), mock.patch("time.time", return_value=1e9 + at):
+        return app.handle(SimpleNamespace(path=path, method="POST", body=body or {}, headers=headers, client="t"))[1]
+
+
+def check(msg="please reset my password", at=0, requester="u_bob", args=ARGS):
+    return call("/check", {"action": "reset_password", "user_id": "u_bob", "requester": requester, "args": args,
+                           "message": msg,
+                           "risk": "medium"}, at, **{"X-Service-Token": "svc"})
+
+
+def human(path, body=None, at=0):
+    return call(path, body, at, **{"X-Approver-Token": "human"})
+
+
+class Approval(unittest.TestCase):
+    def setUp(self):
+        app.REQ.clear()
+        app.BY_KEY.clear()
+
+    def test_approval_is_honored_once(self):
+        human("/decide", {"id": check()["id"], "decision": "approve"})
+        self.assertEqual(check("yes, go ahead")["state"], "approved")  # the retry is a different message
+        self.assertEqual(check()["state"], "pending")                  # single use
+
+    def test_approved_request_expires(self):
+        human("/decide", {"id": check()["id"], "decision": "approve"})
+        self.assertNotEqual(check(at=601)["state"], "approved")
+
+    def test_pending_request_expires(self):
+        rid = check()["id"]
+        self.assertNotIn("state", human("/decide", {"id": rid, "decision": "approve"}, at=601))
+        self.assertEqual(human("/pending", at=601)["pending"], [])
+
+    def test_pending_shows_message_and_risk(self):
+        check("please reset my password\x1b[2J")
+        r = human("/pending")["pending"][0]
+        self.assertEqual((r.get("untrusted_user_text"), r.get("risk")), ("please reset my password[2J", "medium"))
+
+    def test_concurrent_retries_consume_once(self):
+        human("/decide", {"id": check()["id"], "decision": "approve"})
+        with mock.patch.object(app.audit, "emit"), mock.patch("time.time", return_value=1e9):
+            req = SimpleNamespace(path="/check", method="POST", headers={"X-Service-Token": "svc"}, client="t",
+                                  body={"action": "reset_password", "user_id": "u_bob", "requester": "u_bob",
+                                        "args": ARGS})
+            with ThreadPoolExecutor(8) as pool:
+                states = [r[1]["state"] for r in pool.map(app.handle, [req] * 40)]
+        self.assertEqual(states.count("approved"), 1)
+
+    def test_approval_does_not_move_to_another_requester_or_other_arguments(self):
+        human("/decide", {"id": check()["id"], "decision": "approve"})
+        self.assertEqual(check(requester="u_admin")["state"], "pending")
+        self.assertEqual(check(args={"user_id": "u_bob", "extra": 1})["state"], "pending")
+        self.assertEqual(check()["state"], "approved")
+
+    def test_approver_sees_context_without_raw_values(self):
+        check("send it to alice.smith@evil.test, token sk-steel-canary-0123456789",
+              args={"user_id": "u_bob", "email": "alice.smith@evil.test", "password": "hunter2"})
+        r = human("/pending")["pending"][0]
+        self.assertEqual((r["requester"], r["action"], r["user_id"], r["expires_in_seconds"]),
+                         ("u_bob", "reset_password", "u_bob", 600))
+        self.assertEqual(r["args_summary"], {"user_id": "u_bob", "email": "a***@evil.test", "password": "<hidden>"})
+        for raw in ("alice.smith", "0123456789", "hunter2"):
+            self.assertNotIn(raw, str(r) + str(app.REQ))
+
+
+if __name__ == "__main__":
+    unittest.main()

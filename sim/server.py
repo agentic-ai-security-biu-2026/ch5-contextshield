@@ -13,15 +13,16 @@ import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "sim"))
 from redteam import probes as P  # noqa: E402  (same probes the evidence matrix uses)
+import evidence  # noqa: E402
 import story  # noqa: E402
 
-PORT = int(os.environ.get("ARENA_PORT", "8200"))
+PORT = int(os.environ.get("ARENA_PORT") or P.host_port(8200))
 RUNS = os.path.join(ROOT, "sim", "runs")
 os.makedirs(RUNS, exist_ok=True)
 SESSION = os.path.join(RUNS, time.strftime("session-%Y%m%d-%H%M%S.jsonl"))
@@ -44,9 +45,12 @@ def stack_state():
     """What the running containers are really configured with, not what the page last asked for."""
     if time.time() - STACK["at"] < 3:
         return STACK
-    r = subprocess.run(["docker", "compose", "-f", "compose.steel.yaml", "ps", "-q", "input-guard", "orchestrator"],
-                       cwd=ROOT, capture_output=True, text=True)
-    ids, envs = r.stdout.split(), {}
+    try:
+        ids = subprocess.run(["docker", "compose", "-f", "compose.steel.yaml", "ps", "-q", "input-guard", "orchestrator"],
+                             cwd=ROOT, capture_output=True, text=True).stdout.split()
+    except OSError:  # no Docker on this machine: saved runs can still be compared
+        ids = []
+    envs = {}
     if ids:
         r = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}} {{json .Config.Env}}", *ids],
                            capture_output=True, text=True)
@@ -107,6 +111,8 @@ def chat(user, network, message):
         before = story.snapshot()
         code, body = P.chat(TOKENS[user], message, ip=ip, claimed_user="u_" + user, claimed_email=user + "@steel.example")
         result = story.build(user, network, message, code, body, before, story.snapshot(), stack_state())
+        if result["approval_id"]:
+            result["approval"] = pending(result["approval_id"])
     save({"kind": "chat", "user": user, "network": network, "message": message, "verdict": result["verdict"]})
     return result
 
@@ -122,9 +128,17 @@ def attack(pid):
     return result
 
 
+def approver():
+    return {"X-Approver-Token": os.environ.get("APPROVER_TOKEN", "dev-human-approver")}
+
+
+def pending(approval_id):  # what the approval service tells the approver: a summary, no raw argument values
+    code, body = P.req(P.AP + "/pending", headers=approver())
+    return next((r for r in body["pending"] if r["id"] == approval_id), None) if code == 200 else None
+
+
 def approve(approval_id, decision):
-    hdr = {"X-Approver-Token": os.environ.get("APPROVER_TOKEN", "dev-human-approver")}
-    code, _ = P.req(P.AP + "/decide", {"id": approval_id, "decision": decision}, hdr)
+    code, _ = P.req(P.AP + "/decide", {"id": approval_id, "decision": decision}, approver())
     return {"ok": code == 200}
 
 
@@ -133,6 +147,23 @@ def matrix():  # the committed 20-configuration evidence, same files TRACE.md ci
     runs = [json.load(open(os.path.join(ev, f), encoding="utf8")) for f in sorted(os.listdir(ev)) if f.endswith(".json")]
     return {"configs": [r["label"] for r in runs], "probes": [x["probe"] for x in runs[0]["rows"]],
             "cells": {r["label"]: {x["probe"]: x["result"] for x in r["rows"]} for r in runs}}
+
+
+def compare(probe, a, b):
+    known = evidence.labels()
+    if a not in known or b not in known:
+        return None
+    return {"probe": probe, "about": story.ABOUT.get(probe, ""), "labels": known,
+            "a": evidence.run(a, probe), "b": evidence.run(b, probe)}
+
+
+def logs(since):
+    """The audit trail as it is, for the log drawer, with the result of the hash-chain check."""
+    code, body = P.req(P.A + f"/events?since={since}")
+    if code != 200:
+        return {"events": [], "count": 0, "chain": None}
+    _, chain = P.req(P.A + "/verify")
+    return {"events": body["events"][-300:], "count": body["count"], "chain": chain.get("ok")}
 
 
 class H(BaseHTTPRequestHandler):
@@ -163,6 +194,16 @@ class H(BaseHTTPRequestHandler):
                                    "real_model": env.get("LLM_MODEL", "") if env.get("LLM_API_KEY") else "",
                                    "attacks": [{"id": k, "name": v[0][len(k) + 1:], "layer": v[1],
                                                 "about": story.ABOUT.get(k, "")} for k, v in PROBES.items()]})
+        if path == "/api/logs":
+            q = urlparse(self.path).query
+            try:
+                return self.send(200, logs(int(q[6:]) if q.startswith("since=") else 0))
+            except Exception:
+                return self.send(200, {"events": [], "count": 0, "chain": None})
+        if path == "/api/compare":
+            q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+            out = compare(q.get("probe", "I3"), q.get("a", "all-on"), q.get("b", "off-auth"))
+            return self.send(200, out) if out else self.send(404, {"error": "No saved run with that name."})
         if path == "/api/matrix":
             return self.send(200, matrix())
         self.send(404, {"error": "not_found"})
