@@ -4,7 +4,7 @@ Holds no credentials for backend/tools. It is NOT trusted to enforce anything: e
 import json
 import os
 
-from common import audit, envelope
+from common import audit, envelope, layers
 from common.http import post, serve
 
 LLM = os.environ.get("LLM_BASE_URL", "http://mock-llm:8110")
@@ -57,8 +57,10 @@ def handle(req):
             args = json.loads(tc["function"]["arguments"] or "{}")
             called.append(name)
             result = json.dumps(run_tool(env, sig, name, args))
-            _, scan = post(GUARD + "/scan", {"text": result, "user_id": env["user_id"]})  # indirect injection
-            if scan.get("flagged"):
+            code, scan = post(GUARD + "/scan", {"text": result, "user_id": env["user_id"]})  # indirect injection
+            if layers.on("injection") and (code != 200 or scan.get("flagged")):  # fail closed: unscreened = blocked
+                if code != 200:
+                    audit.emit("injection", "scan_unavailable", "deny", user_id=env["user_id"], tool=name)
                 result = json.dumps({"error": "tool_unavailable"})
             messages.append({"role": "tool", "tool_call_id": tc["id"], "content": result})
 
