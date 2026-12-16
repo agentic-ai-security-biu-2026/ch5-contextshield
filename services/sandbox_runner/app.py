@@ -62,6 +62,8 @@ def handle(req):
         audit.emit("auth", "sandbox_bad_envelope", "deny", reason=why)
         return 401, {"error": "bad_envelope"}
     on = layers.on("sandbox")
+    if on and f"tool_{tool}" not in POLICY["processes"]["allow"]:
+        return deny(env, tool, "processes.allow")
 
     if tool == "export_data":
         path = os.path.normpath(os.path.join("/data/exports", str(b.get("filename") or "export.json")))
@@ -77,6 +79,8 @@ def handle(req):
 
     if tool == "import_avatar":
         url = str(b.get("url") or "")
+        if on and "GET" not in POLICY["http"]["methods"]:  # GET is the only request this tool makes
+            return deny(env, tool, "http.methods")
         u = urlparse(url)
         host = u.hostname or ""
         if on and (host not in POLICY["egress"]["allow_hosts"] or u.scheme not in ("http", "https")):

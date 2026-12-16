@@ -18,7 +18,7 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 | G7 | No network separation between services | High | Fixed, with a residual |
 | G8 | The audit log accepted events from anyone | High | Fixed |
 | G9 | Output filtering depended on the untrusted orchestrator | Medium | Fixed |
-| G10 | Policy rules declared but not enforced | Medium | Open |
+| G10 | Policy rules declared but not enforced | Medium | Fixed |
 
 ## G1. Redirects bypassed the sandbox egress rule
 - **What was missing:** the policy said `follow_redirects: false`, but no code read it. `urlopen` follows redirects,
@@ -120,7 +120,12 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 - **Still true:** screening of tool results is called by the orchestrator, because the tool loop lives there.
 
 ## G10. Policy rules declared but not enforced
-Found by reading the code. Not yet fixed: `processes.allow` and `http.methods` are in the policy file but never read.
+- **What was missing:** `processes.allow` and `http.methods` were in the policy file and no code read them. Removing a
+  tool from the allow list changed nothing.
+- **How we found it:** after G1, we checked every other line of the policy the same way.
+- **Impact (shown offline):** `redteam/test_policy.py`; on the old code a tool removed from the policy still ran.
+- **Fix:** both rules are enforced. A test fails if the policy gains a rule that the runner never reads.
+- **Trade-off:** the test looks for the rule's name in the source. It catches a forgotten rule, not a wrong use of it.
 
 ## Residual risk (accepted, not fixed)
 - Approvals never expire and give the approver no context.
