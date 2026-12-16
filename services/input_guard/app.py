@@ -10,7 +10,7 @@ from common import audit, envelope, layers
 from common.http import get, post, serve
 
 BACKEND = os.environ.get("BACKEND_URL", "http://steel-backend:8109")
-BACKEND_TOKEN = os.environ.get("BACKEND_TOKEN", "dev-backend-token")
+BACKEND_TOKEN = os.environ["BACKEND_AUTH_TOKEN"]  # good for /auth only, cannot read or change user data
 ORCH = os.environ.get("ORCH_URL", "http://orchestrator:8101")
 AUDIT = os.environ.get("AUDIT_URL", "http://audit-log:8106")
 BREAKER = int(os.environ.get("BREAKER_SECONDS", "60"))

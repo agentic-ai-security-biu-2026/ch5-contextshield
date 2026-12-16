@@ -6,7 +6,8 @@ import re
 from common import audit
 from common.http import serve
 
-TOKEN = os.environ.get("BACKEND_TOKEN", "dev-backend-token")
+TOKEN = os.environ["BACKEND_TOKEN"]  # user data: exec-userdata only
+AUTH_TOKEN = os.environ["BACKEND_AUTH_TOKEN"]  # password check: input-guard only
 USERS = {
     "u_alice": dict(id="u_alice", handle="alice", password="alicepw", email="alice@steel.example", phone="+1-555-0101",
                     role="user", display_name="Alice Anvil", bio="Welder. Posts about forging.",
@@ -30,7 +31,7 @@ STATE = {"reset_log": [], "email_log": [], "profile_log": [], "canary_log": []}
 
 
 def authed(req):
-    return req.headers.get("X-Backend-Token") == TOKEN
+    return req.headers.get("X-Backend-Token") == (AUTH_TOKEN if req.path == "/auth" else TOKEN)
 
 
 def handle(req):

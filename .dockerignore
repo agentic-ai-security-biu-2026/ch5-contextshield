@@ -1,0 +1,3 @@
+# only source goes into the image: host caches can carry old values
+**/__pycache__
+**/*.pyc

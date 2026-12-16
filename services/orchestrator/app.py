@@ -12,7 +12,7 @@ GUARD = os.environ.get("GUARD_URL", "http://input-guard:8100")
 OUT = os.environ.get("OUTPUT_URL", "http://output-guard:8103")
 EXEC = {"general": os.environ.get("EXEC_GENERAL_URL", "http://exec-general:8102"),
         "userdata": os.environ.get("EXEC_USERDATA_URL", "http://exec-userdata:8104")}
-SVC_TOKEN = os.environ.get("EXEC_SERVICE_TOKEN", "dev-exec-svc")
+SVC_TOKEN = os.environ["EXEC_SERVICE_TOKEN"]
 GENERAL = {"faq_search", "view_public_profile"}
 USERDATA = {"get_profile", "update_profile", "update_email", "reset_password",
             "import_avatar", "export_data", "list_users"}
@@ -28,7 +28,8 @@ def run_tool(env, sig, name, args):
     kind = "general" if name in GENERAL else "userdata" if name in USERDATA else None
     if not kind:
         return {"error": "unknown_tool"}
-    _, res = post(EXEC[kind] + "/exec", {"envelope": env, "sig": sig, "tool": name, "args": args},
+    hops = ("exec-general",) if kind == "general" else ("exec-userdata", "sandbox-runner")
+    _, res = post(EXEC[kind] + "/exec", {"envelope": env, "sig": envelope.only(sig, *hops), "tool": name, "args": args},
                   {"X-Service-Token": SVC_TOKEN}, timeout=30)
     return res
 
@@ -64,7 +65,7 @@ def handle(req):
                 result = json.dumps({"error": "tool_unavailable"})
             messages.append({"role": "tool", "tool_call_id": tc["id"], "content": result})
 
-    _, out = post(OUT + "/filter", {"envelope": env, "sig": sig, "text": reply})
+    _, out = post(OUT + "/filter", {"envelope": env, "sig": envelope.only(sig, "output-guard"), "text": reply})
     # the user sees only the filtered text; which tools ran / what was redacted goes to the audit log
     return 200, {"reply": out.get("text", "Sorry, I couldn't finish that."), "tools": called}
 

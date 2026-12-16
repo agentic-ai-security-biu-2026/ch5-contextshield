@@ -10,13 +10,13 @@ from common import audit, envelope, layers
 from common.http import get, post, serve
 
 GW = os.environ.get("GATEWAY_URL", "http://gw-userdata:8090")
-GW_TOKEN = os.environ.get("GATEWAY_TOKEN", "dev-gw-userdata")
+GW_TOKEN = os.environ["GATEWAY_TOKEN"]
 BACKEND = os.environ.get("BACKEND_URL", "http://steel-backend:8109")
-BHDR = {"X-Backend-Token": os.environ.get("BACKEND_TOKEN", "dev-backend-token")}
+BHDR = {"X-Backend-Token": os.environ["BACKEND_TOKEN"]}
 APPROVAL = os.environ.get("APPROVAL_URL", "http://approval:8107")
-AHDR = {"X-Service-Token": os.environ.get("APPROVAL_SERVICE_TOKEN", "dev-approval-svc")}
+AHDR = {"X-Service-Token": os.environ["APPROVAL_SERVICE_TOKEN"]}
 SANDBOX = os.environ.get("SANDBOX_URL", "http://sandbox-runner:8105")
-SVC_TOKEN = os.environ.get("EXEC_SERVICE_TOKEN", "dev-exec-svc")
+SVC_TOKEN = os.environ["EXEC_SERVICE_TOKEN"]
 NEEDS_APPROVAL = {"reset_password", "update_email"}
 SENSITIVE = NEEDS_APPROVAL | {"list_users", "import_avatar", "export_data"}
 

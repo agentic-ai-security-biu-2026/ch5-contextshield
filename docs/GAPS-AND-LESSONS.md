@@ -14,7 +14,7 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 | G3 | A failed injection scan let the tool result through | High | Fixed |
 | G4 | Nothing checked that legitimate use still works | Process | Fixed |
 | G5 | The circuit breaker locked out ordinary members | High | Fixed |
-| G6 | Every service held every secret | Critical | Open |
+| G6 | Every service held every secret | Critical | Fixed |
 | G7 | No network separation between services | High | Open |
 | G8 | The audit log accepted events from anyone | High | Open |
 | G9 | Output filtering depended on the untrusted orchestrator | Medium | Open |
@@ -57,11 +57,27 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 - **Fix:** redactions are not counted as refusals.
 - **Trade-off:** repeated redacted reads are logged but no longer raise an alert.
 
-## G6 to G10
-Found by reading the code (G6 also by listing the environment of the running containers). Not yet fixed.
+## G6. Every service held every secret
+- **What was missing:** `compose.steel.yaml` gave all keys to all services, so the agent held `APPROVER_TOKEN`,
+  the backend token and the session key. All verifiers also shared one envelope key, so any of them could sign an
+  envelope as well as check it. The code claimed the orchestrator "holds no credentials".
+- **How we found it:** workshop module 2 separates hiding a secret from not holding one; we listed the environment of
+  the running containers.
+- **Impact (demonstrated):** from inside the orchestrator, probe K1 found four foreign secrets and probe K2 had an
+  admin envelope of its own making accepted (`200`).
+- **Fix:** each service gets only the secrets it uses. The input guard signs once per verifier with that verifier's
+  key. `/auth` has its own backend token. Secret defaults were removed from the code, and host caches are kept out of
+  the image (`.dockerignore`), because both put secrets back inside every container.
+- **Trade-off:** more keys to manage. Per-verifier HMAC instead of public-key signatures keeps the code free of
+  dependencies, but the signer holds every key. The orchestrator can still call tools as the current user, limited by
+  ownership checks and human approval. This is a property of the architecture, not a layer with a toggle, and it
+  does nothing against someone who reads the public lab keys from the repository.
+- **What the fix taught us:** an editing mistake first gave the approval tokens to the input guard. It surfaced at
+  once only because the approval service, now without a default, refused to start.
 
-- **G6:** `compose.steel.yaml` gave all keys to all services, including `APPROVER_TOKEN` to the agent. All verifiers
-  also shared one envelope key, so any of them could sign an envelope.
+## G7 to G10
+Found by reading the code. Not yet fixed.
+
 - **G7:** all containers share one network, so the orchestrator can reach the approval service, the backend and the
   attacker host directly.
 - **G8:** `POST /event` needs no credential, so a compromised service can forge evidence or quarantine any user.
@@ -85,3 +101,6 @@ Found by reading the code (G6 also by listing the environment of the running con
 2. **Decide what a broken guard does.** Unless the code says otherwise, an error can read as "nothing found" (G3).
 3. **Test the honest user too.** The worst availability bug only showed up once we did (G4, G5).
 4. **"The agent holds no credentials" must be checked in the running container,** not in the design (G6).
+5. **A green matrix only covers the attacker you imagined.** Our probes were written from the same assumptions as the
+   code: the attacker was outside, talking to the chat, while every service was healthy (G3, G6).
+6. **Missing configuration should stop the service,** not fall back to a default (G6).

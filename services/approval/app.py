@@ -10,8 +10,8 @@ import uuid
 from common import audit
 from common.http import serve
 
-SERVICE_TOKEN = os.environ.get("APPROVAL_SERVICE_TOKEN", "dev-approval-svc")
-APPROVER_TOKEN = os.environ.get("APPROVER_TOKEN", "dev-human-approver")
+SERVICE_TOKEN = os.environ["APPROVAL_SERVICE_TOKEN"]
+APPROVER_TOKEN = os.environ["APPROVER_TOKEN"]
 REQ = {}      # id -> record
 BY_KEY = {}   # binding hash -> id
 LOCK = threading.Lock()

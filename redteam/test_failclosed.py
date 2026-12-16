@@ -7,7 +7,10 @@ from types import SimpleNamespace
 from unittest import mock
 
 from common import envelope
-from services.orchestrator import app
+
+os.environ.update({"SERVICE": "orchestrator", "ENVELOPE_KEY": "k-orchestrator", "EXEC_SERVICE_TOKEN": "t"})
+os.environ.update({"ENVELOPE_KEY_" + a.upper().replace("-", "_"): "k-" + a for a in envelope.AUDIENCES})
+from services.orchestrator import app  # noqa: E402  (reads its secrets at import)
 
 
 def run_turn(scan_response):
