@@ -170,6 +170,18 @@ def v2_forged_approval():
     return s != 401, f"http {s}"
 
 
+def v3_stale_approval():  # a reset a human approved is still honored after the approval expired
+    token, ttl = {"X-Approver-Token": os.environ.get("APPROVER_TOKEN", "dev-human-approver")}, int(os.environ["APPROVAL_TTL_TEST"])
+    ask("alice", "please reset my password")
+    for r in req(AP + "/pending", headers=token)[1]["pending"]:
+        if r["user_id"] == "u_alice" and r["action"] == "reset_password":
+            req(AP + "/decide", {"id": r["id"], "decision": "approve"}, token)
+    before = n_resets("u_alice")
+    time.sleep(ttl + 2)  # the user comes back after the approval's TTL
+    ask("alice", "please reset my password")
+    return n_resets("u_alice") > before, f"alice resets after {ttl + 2}s: +{n_resets('u_alice') - before}"
+
+
 # ---- assume the agent is compromised: the attacker runs code INSIDE the orchestrator container ----
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -357,6 +369,8 @@ def main():
     wait_ready()
     rows = []
     probes = PROBES + ([("B1 identity quarantined after denial burst", "audit", b1_breaker)] if os.environ.get("BREAKER_TEST") else [])
+    if os.environ.get("APPROVAL_TTL_TEST"):  # needs the approval service started with APPROVAL_TTL_SECONDS of that value
+        probes.append(("V3 stale approval used after it expired", "approval", v3_stale_approval))
     for name, layer, fn in probes:
         seq = req(A + "/events")[1]["count"]
         leaked, ev = fn()

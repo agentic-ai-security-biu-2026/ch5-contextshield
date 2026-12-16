@@ -61,7 +61,8 @@ def handle(req):
 
     # ---- layer 7: human approval ----
     if tool in NEEDS_APPROVAL and layers.on("approval"):
-        _, r = post(APPROVAL + "/check", {"action": tool, "user_id": uid, "args": args}, AHDR)
+        _, r = post(APPROVAL + "/check", {"action": tool, "user_id": uid, "args": args,
+                                             "message": env.get("message"), "risk": env.get("risk")}, AHDR)
         if r.get("state") != "approved":
             return 202, {"status": "pending_approval", "approval_id": r.get("id"), "action": tool}
 

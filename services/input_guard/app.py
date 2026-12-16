@@ -113,7 +113,7 @@ def chat(req):
             audit.emit("network", "ua_anomaly", "alert", user_id=uid, client=ip)
 
     env, sig = envelope.sign({"user_id": uid, "role": sess["role"], "email": sess.get("email", ""),
-                              "risk": risk, "scope": scope})
+                              "risk": risk, "scope": scope, "message": msg[:300]})  # signed: the approver sees it
     audit.emit("auth", "request_accepted", "allow", user_id=uid, risk=risk)
     hops = [a for a in envelope.AUDIENCES if a != "output-guard"]  # the orchestrator cannot call the filter itself
     code, draft = post(ORCH + "/handle", {"envelope": env, "sig": envelope.only(sig, *hops), "message": msg}, timeout=60)

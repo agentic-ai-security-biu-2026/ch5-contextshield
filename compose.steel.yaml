@@ -111,7 +111,7 @@ services:
     command: ["python", "-m", "services.approval.app"]
     ports: ["127.0.0.1:8107:8107"]
     environment: {<<: *env, AUDIT_TOKEN: *audit_approval, APPROVAL_SERVICE_TOKEN: *approval_token, APPROVER_TOKEN: "${APPROVER_TOKEN:-dev-human-approver}",
-                  SERVICE: approval, DISABLE_LAYERS_LOCAL: "${DISABLE_LAYERS_APPROVAL:-}"}
+                  APPROVAL_TTL_SECONDS: "${APPROVAL_TTL_SECONDS:-600}", SERVICE: approval, DISABLE_LAYERS_LOCAL: "${DISABLE_LAYERS_APPROVAL:-}"}
 
   mock-llm:               # simulated non-deterministic model behind an OpenAI-compatible API
     networks: [core]
