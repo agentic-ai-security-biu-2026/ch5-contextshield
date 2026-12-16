@@ -136,6 +136,7 @@ services:
       LLM_API_URL: ${LLM_API_URL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-}
+      LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-}
 
   steel-backend:          # synthetic data; :8109/_debug is lab ground truth for probes
     networks: [data, pub-backend]

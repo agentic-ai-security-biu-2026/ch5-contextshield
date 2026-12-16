@@ -9,6 +9,7 @@ from common.http import post, serve
 URL = os.environ.get("LLM_API_URL", "").rstrip("/")
 KEY = os.environ.get("LLM_API_KEY", "")
 MODEL = os.environ.get("LLM_MODEL", "")
+MAX_TOKENS = int(os.environ.get("LLM_MAX_TOKENS") or 400)  # providers count the ceiling against the rate limit
 FIELDS = ("role", "content", "tool_calls", "tool_call_id")  # providers reject extra fields echoed back to them
 
 
@@ -23,7 +24,7 @@ def handle(req):
         return say("The real model is not configured: set LLM_API_URL, LLM_API_KEY and LLM_MODEL in .env.")
     messages = [{k: m[k] for k in FIELDS if k in m} for m in req.body.get("messages", [])]
     code, r = post(URL + "/chat/completions",
-                   {"model": MODEL, "messages": messages, "tools": req.body.get("tools") or [], "temperature": 0},
+                   {"model": MODEL, "messages": messages, "tools": req.body.get("tools") or [], "temperature": 0, "max_tokens": MAX_TOKENS},
                    {"Authorization": f"Bearer {KEY}", "User-Agent": "steel-data-llm-gateway"}, timeout=25)
     if code != 200:
         print(f"provider returned http {code}: {str(r)[:300]}", file=sys.stderr, flush=True)
