@@ -19,7 +19,7 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 | G8 | The audit log accepted events from anyone | High | Fixed |
 | G9 | Output filtering depended on the untrusted orchestrator | Medium | Fixed |
 | G10 | Policy rules declared but not enforced | Medium | Fixed |
-| G11 | The circuit breaker punishes a user for the model's mistakes | High | Open |
+| G11 | The circuit breaker punished a user for the model's mistakes | High | Fixed |
 
 ## G1. Redirects bypassed the sandbox egress rule
 - **What was missing:** the policy said `follow_redirects: false`, but no code read it. `urlopen` follows redirects,
@@ -128,13 +128,17 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 - **Fix:** both rules are enforced. A test fails if the policy gains a rule that the runner never reads.
 - **Trade-off:** the test looks for the rule's name in the source. It catches a forgotten rule, not a wrong use of it.
 
-## G11. The circuit breaker punishes a user for the model's mistakes
-- **What is wrong:** with the default settings (breaker on) a tool call the model invented on its own, for example
-  reading another member's profile, is denied and counted against the member. Three of them quarantine that member.
+## G11. The circuit breaker punished a user for the model's mistakes
+- **What was missing:** every denial counted toward quarantine. A tool call the model invented (reading another
+  member's profile) was denied and charged to the member; so was a poisoned profile the member merely viewed.
 - **How we found it:** running the README command from a clean clone. The evidence matrix never showed it, because it
   runs with the breaker off and, outside the "chaos" runs, a model that does not invent calls.
-- **Impact (demonstrated):** on a fresh stack, legitimate checks L5 to L7 returned `429`.
-- **Status:** not fixed. The options trade protection against availability.
+- **Impact (demonstrated):** with a model that invents a call each time, an honest user asking for their own profile
+  got `429` from the fourth request.
+- **Fix:** only refusals of what the caller sent quarantine (injection in the message, invalid session, failed login).
+  All other denials are still logged and still raise the burst alert.
+- **Trade-off:** someone probing other accounts through the chat is refused every time and raises an alert, but is no
+  longer quarantined automatically.
 
 ## Residual risk (accepted, not fixed)
 - Approvals never expire and give the approver no context.

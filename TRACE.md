@@ -52,7 +52,8 @@ Each layer's own probes are blocked when it is the only layer on (independence),
 Blocking attacks only counts if members can still do their work, so every configuration also runs: view own profile five times, help question, public profile, bio update, avatar import from the allowed path, password reset with human approval, data export, admin user list. All 8 work in all 20 configurations.
 
 ## Offline checks
-`python -m unittest redteam.test_failclosed redteam.test_edge redteam.test_policy` (no stack needed):
+`python -m unittest redteam.test_breaker redteam.test_failclosed redteam.test_edge redteam.test_policy` (no stack needed):
+- the breaker quarantines for what the user sent, not for what the model did;
 - if `/scan` errors or is unreachable, the tool result is withheld from the model;
 - a compromised orchestrator cannot get unfiltered text to the user;
 - every rule in the sandbox policy is read and enforced.
@@ -71,6 +72,7 @@ Blocking attacks only counts if members can still do their work, so every config
 - Services with a published port keep outbound internet access, including the user-data executor; the signer holds every envelope key; lab keys are public in this repository.
 - Replay budget (A5) shrinks, but does not close, the replay window: a captured envelope still gets 8 calls within 120 s and is not bound to a specific tool or arguments.
 - Canary (C1/D3) detects, it does not prevent: the alert is raised by the backend even when every layer failed, but only if the audit layer is on and the decoy is touched.
+- The circuit breaker quarantines only for refusals of what the caller sent (injection, bad session, failed login); denied tool calls raise an alert but do not quarantine, because the model may have made them up.
 - Circuit breaker keys on user id and client address: a shared address can lock out innocent users for `BREAKER_SECONDS`; it is tested in one dedicated config, not in the matrix.
 - `network` trusts `X-Forwarded-For` (lab); stolen token from the same /24 is not detected.
 - See `docs/GAPS-AND-LESSONS.md` for the full list of gaps found and accepted.
