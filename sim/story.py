@@ -221,6 +221,8 @@ def build(user, network, message, code, body, before, after, stack):
         verdict = "ok"
     for text in bad:
         steps.append({"node": "evil" if new["hits"] else "backend", "status": "leak", "layer": "", "text": text})
+    if verdict == "untested":
+        steps.append({"node": "llm", "status": "warn", "layer": "", "text": idle_text + ". No defense was exercised."})
     if "audit" in disabled:
         steps.append({"node": "audit", "status": "warn", "layer": "audit",
                       "text": "The audit layer is off: no trail was kept, so only the outcome is known."})
@@ -261,6 +263,9 @@ def build_probe(pid, name, leaked, observation, before, after, stack):
         path = path_for(steps, tools, any(s["node"] == "input" and s["status"] == "block" and s["layer"] != "network"
                                           for s in steps), new)
     kind, headline = evidence.outcome(pid, "LEAKED" if leaked else "blocked", blockers, events)
+    if kind == "none":  # say why nothing was tested, and do not call it an attack that failed
+        steps.insert(-1, {"node": "llm", "status": "warn", "layer": "", "text": headline + ". No defense was exercised."})
+        steps[-1]["text"] = "Nothing happened. Observed: " + str(observation)[:180]
     measured = before["measured"] and after["measured"]
     run = live_run(stack, events, kind, headline, evidence.account(observation) if measured else "Not recorded")
     verdict = "leaked" if leaked else {"pending": "held", "none": "untested"}.get(kind, "blocked")
