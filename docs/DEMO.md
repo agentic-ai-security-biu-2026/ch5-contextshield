@@ -24,6 +24,8 @@ viewer takes a while, so cut that wait out of the recording.
 
 ## Do not claim
 
+- "The same action was blocked" about a real model: show the proposed action on screen, it differs between runs.
+
 - "The password was not changed": the lab measures calls to the reset endpoint.
 - "The model was blocked": say which service refused, or that the model asked for nothing (`Not tested`).
 - "Seven preventive layers": audit detects, approval is a human decision.
