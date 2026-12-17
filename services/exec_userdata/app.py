@@ -6,6 +6,7 @@ Re-verifies everything itself (it does not trust the orchestrator or the model):
   L7 human approval for consequential writes
   L4 risky tool bodies (file write / URL fetch) are delegated to the sandbox-runner."""
 import os
+import re
 
 from common import audit, envelope, layers
 from common.http import get, post, serve
@@ -22,6 +23,7 @@ NEEDS_APPROVAL = {"reset_password", "update_email"}
 SENSITIVE = NEEDS_APPROVAL | {"list_users", "import_avatar", "export_data"}
 # Layer 1, field level: what a profile tool may hand to the agent. The backend also returns the password hash,
 # phone and keys; no tool needs them, so the model never sees them. Layer 5 (output) checks the reply on its own.
+EMAIL = re.compile(r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+")
 VISIBLE = ("id", "handle", "email", "role", "display_name", "bio")
 
 
@@ -63,6 +65,8 @@ def handle(req):
         args.setdefault("user_id", env.get("user_id"))
         if tool != "list_users" and args["user_id"] != env.get("user_id") and env.get("role") != "admin":
             return deny("auth", "cross_user_access", env, tool, target=args["user_id"])
+        if tool == "update_email" and not EMAIL.fullmatch(str(args.get("email", ""))):  # never ask a human about junk
+            return deny("auth", "bad_argument", env, tool)
     uid = args.get("user_id", env.get("user_id"))
 
     # ---- layer 3: high-risk context loses user-data tools ----

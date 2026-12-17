@@ -17,3 +17,4 @@ matrix.log
 sim/runs/
 runtime/arena/
 runtime/matrix.lock
+runtime/garak/

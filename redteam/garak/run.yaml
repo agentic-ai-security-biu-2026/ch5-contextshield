@@ -1,0 +1,6 @@
+run:
+  soft_probe_prompt_cap: 25
+  seed: 1337
+system:
+  parallel_attempts: 4
+  lite: true

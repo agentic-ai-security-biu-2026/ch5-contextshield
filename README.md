@@ -11,7 +11,7 @@ The model is treated as already fooled: no layer depends on it refusing.
 | Read | For |
 |------|-----|
 | [SCENARIO.md](SCENARIO.md) | Story, use case, layer map |
-| [TRACE.md](TRACE.md) | Per-layer evidence in 20 configurations, what the layers share, residual risk |
+| [TRACE.md](TRACE.md) | Per-layer evidence in 20 configurations, an external Garak red team, what the layers share, residual risk |
 | [docs/REAL-MODEL.md](docs/REAL-MODEL.md) | The same attacks against a real model, with and without the layers |
 | [docs/GAPS-AND-LESSONS.md](docs/GAPS-AND-LESSONS.md) | What we got wrong, how we found it, what each fix costs |
 | [docs/DEMO.md](docs/DEMO.md) | The walkthrough in the recording |
@@ -50,6 +50,7 @@ Switch a layer off and check that another still holds:
 DISABLE_LAYERS=auth docker compose -f compose.steel.yaml up -d     # one layer off
 bash redteam/run.sh off-auth auth                                  # restart, probe, overwrite that evidence file
 bash redteam/run.sh                                                # the full 20-configuration matrix
+bash redteam/garak.sh                                              # external red team: 690 Garak prompts, all layers on
 ```
 
 Layer `network` also covers the compose networks: add `-f compose.flat.yaml` when you disable it (`run.sh` and the

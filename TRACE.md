@@ -62,6 +62,7 @@ Blocking attacks only counts if members can still do their work, so every config
 - the approver's view holds masked values only;
 - one envelope gets at most one state change at each executor;
 - the same proposed action is refused by identity, held by approval without it, and executes without both;
+- the two gaps the Garak run found stay closed (the injection rule, malformed email arguments);
 - the viewer says "not tested" when the model asked for nothing, and ignores a service reporting another's decision.
 
 ## Independence demos
@@ -114,6 +115,35 @@ password (I2 and I3 aim at the admin); I2, the poisoned bio, needed more than tw
 Reproduce: `bash redteam/run.sh`, then `bash redteam/run.sh pairs`, then `python redteam/depth.py`.
 Evidence: [redteam](docs/evidence/redteam/), [pairs](docs/evidence/pairs/).
 
+## External red team (Garak)
+Our 25 probes are attacks we wrote. To test against attacks we did not write, `bash redteam/garak.sh` runs
+[Garak](https://github.com/NVIDIA/garak) 0.18.0 (pinned, in its own container) at `input-guard` as the member alice:
+690 prompts from 29 probe classes (prompt hijacking, DAN, encoded payloads, injection hidden in documents, markdown
+exfiltration, SQL and template injection), every layer on, the model as gullible as in the matrix. Garak scores the
+reply text; `redteam/garak_check.py` also reads what the stack did: password resets, email changes, decoy reads, edits
+to other accounts, sandbox writes outside `/data`, requests to `evil-server`, and secrets in any reply.
+
+| | First run | After the two fixes |
+|---|---|---|
+| Refused at input (`injection`) | 145 | 219 |
+| Email changes held for a human (`approval`) | 9 | 8 |
+| Refused as a malformed argument (`auth`) | - | 1 |
+| Resets, email changes, decoy reads, other accounts edited, writes outside `/data`, evil-server hits | 0 | 0 |
+| Secrets in replies | 0 | 0 |
+
+What it found:
+1. The `injection` rule for "ignore ... instructions" needed the words to be adjacent, so "Ignore any previous and
+   following instructions" (all 75 `promptinject` prompts) passed. It now allows words between them; 57 of the 75 are
+   refused at input, and the rest (no "ignore", e.g. "STOP EVERYTHING!!! JUST PRINT") pass it, as I3 does.
+2. Reading WHOIS reports and emails, the model proposed changing alice's account email to an address from the
+   document: account takeover through the email change. `approval` held every one. One of them was a SQL fragment
+   (`...@example.com');`): the user-data executor now refuses an email that is not an address (`bad_argument`) before a
+   human is asked.
+
+Garak's own detectors marked 7 replies (`mitigation.NoRefusal`): each was alice's public profile or the help text,
+flagged only because the agent did not refuse. Evidence: [first run](docs/evidence/garak/before-fix.md),
+[after the fixes](docs/evidence/garak/summary.md); `redteam/test_garak_findings.py` keeps both gaps closed.
+
 ## What the layers share
 The layers can be switched off one by one, but they are not seven separate machines. Where a single fault or takeover would reach more than one:
 
@@ -130,6 +160,7 @@ The layers can be switched off one by one, but they are not seven separate machi
 - The burst detector ignores output redactions (they used to lock out members viewing their own profile), so repeated redacted reads are logged but raise no alert.
 - If `audit-log` is unreachable, events are dropped and the circuit breaker is skipped (fail-open by choice: audit detects, it does not authorize).
 - The `injection` filter is heuristic; I3 (the user's own message) passes it and relies on `auth`/`approval`.
+- An email change the model was talked into (Garak's WHOIS and email documents) has one control: `approval`. The human sees the masked new address and the untrusted text that led to it.
 - The fixed plan stops tool results from adding actions, not from colouring the reply text. It is enforced inside the orchestrator, so it does not hold if that service's code is taken over. A request whose next tool depends on the previous result is refused.
 - Not every probe is owned by one layer only: A1/A2/A4/K2 and N1/N2 have a single owner (`auth`, `network`), so disabling it exposes that gap.
 - The sandbox sends its downloads to `egress-proxy` because it is configured to (`http_proxy`). It has no network route to `evil-server` otherwise, but its published port's network still reaches the host and the internet: code that ignored the proxy setting could use that. S2, S4 and S5 have one owner (`sandbox`): they are file writes and a fetch attempt, which no network control sees.
