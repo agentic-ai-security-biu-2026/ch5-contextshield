@@ -515,9 +515,11 @@ function render(){
   sel.replaceChildren(new Option("Model: simulated (worst case)","mock"), new Option(real ? "Model: "+real : "Real model: add a key to .env","real"));
   sel.options[1].disabled = !real; sel.value = target.model;
   $("apply").hidden = !wanted && state.up; $("apply").textContent = state.up ? "Apply" : "Start the stack";
-  $("apply").disabled = !!state.busy;
-  $("banner").hidden = !state.error || $("loading").classList.contains("on"); $("banner").textContent = state.error;
-  $("form").classList.toggle("locked", !!state.busy); $("text").placeholder = state.busy ? "Applying settings, one moment..." : "Message the assistant...";
+  const matrix = state.matrix ? "The evidence matrix (redteam/run.sh, started " + state.matrix + ") is using the stack: settings, chat and attacks wait until it finishes." : "";
+  $("apply").disabled = !!state.busy || !!matrix;
+  $("banner").hidden = !(matrix || state.error) || !matrix && $("loading").classList.contains("on"); $("banner").textContent = matrix || state.error;
+  $("form").classList.toggle("locked", !!state.busy || !!matrix);
+  $("text").placeholder = matrix ? "The evidence matrix is running..." : state.busy ? "Applying settings, one moment..." : "Message the assistant...";
   if(state.busy && !applying){ applying = true; (async () => { do{ await new Promise(r=>setTimeout(r,250)); await refresh(); }while(state.busy); applying = false; loading(); })(); }
 }
 

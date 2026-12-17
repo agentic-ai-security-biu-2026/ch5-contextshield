@@ -7,6 +7,15 @@
 # so results are reproducible; see "chaos" below for the random-model run.
 set -u
 cd "$(dirname "$0")/.."
+# While this runs it owns the stack: the live arena (sim/server.py) reads this lock and refuses to change settings,
+# chat or attack, which would collide on container names and add events to the evidence. Touched before every
+# configuration; the arena ignores it once it is 30 minutes old (a run killed without cleaning up).
+LOCK=runtime/matrix.lock
+if [ -f "$LOCK" ] && [ -n "$(find "$LOCK" -mmin -30 2>/dev/null)" ]; then
+  echo "another run.sh is running (started $(cat "$LOCK")); remove $LOCK if it is not" >&2; exit 1
+fi
+mkdir -p runtime; date '+%Y-%m-%d %H:%M:%S' > "$LOCK"
+trap 'rm -f "$LOCK"' EXIT
 docker compose -f compose.steel.yaml build >/dev/null 2>&1
 OUT=docs/evidence/redteam; mkdir -p "$OUT"
 LAYERS=(auth injection network sandbox output audit approval)
@@ -15,6 +24,7 @@ export MOCK_LLM_SEED=1337 MOCK_LLM_GULLIBLE=1.0 MOCK_LLM_HALLUCINATE=0 MOCK_LLM_
 
 run() {  # run <label> <DISABLE_LAYERS value>
   echo ">>> $1 (DISABLE_LAYERS='$2')"
+  touch "$LOCK"
   docker compose -f compose.steel.yaml -f compose.flat.yaml down -t 1 >/dev/null 2>&1
   local files=(-f compose.steel.yaml)   # layer `network` also covers the compose networks
   case ",$2," in *,network,*|*,all,*) files+=(-f compose.flat.yaml) ;; esac

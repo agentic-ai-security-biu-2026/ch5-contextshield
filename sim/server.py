@@ -93,6 +93,20 @@ FLAT_NET = "steel-arena-flat" + P.SLOT
 FLAT_SUBNET = f"10.7{P.SLOT or 0}.21.0/24"   # next to compose.flat.yaml's .20, so both can exist
 
 
+MATRIX_LOCK = os.path.join(ROOT, "runtime", "matrix.lock")   # written by redteam/run.sh while it owns the stack
+
+
+def matrix_running():
+    """The evidence run's start time while it runs, else "". Older than 30 minutes means it died without cleaning up."""
+    try:
+        if time.time() - os.path.getmtime(MATRIX_LOCK) < 1800:
+            with open(MATRIX_LOCK, encoding="utf-8") as f:
+                return f.read().strip() or "?"
+    except OSError:
+        pass
+    return ""
+
+
 def read_settings():
     try:
         with open(SETTINGS, encoding="utf-8") as f:
@@ -314,7 +328,7 @@ class H(BaseHTTPRequestHandler):
         if path == "/api/state":
             s, env = stack_state(), env_file()
             return self.send(200, {"up": s["up"], "disabled": s["disabled"], "model": s["model"], "layers": LAYERS,
-                                   "busy": STATE["busy"], "error": STATE["error"], "progress": PROGRESS,
+                                   "busy": STATE["busy"], "error": STATE["error"], "progress": PROGRESS, "matrix": matrix_running(),
                                    "real_model": env.get("LLM_MODEL", "") if env.get("LLM_API_KEY") else "",
                                    "attacks": [{"id": k, "name": v[0][len(k) + 1:], "layer": v[1],
                                                 "about": story.ABOUT.get(k, "")} for k, v in PROBES.items()]})
@@ -338,6 +352,8 @@ class H(BaseHTTPRequestHandler):
         b = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0) or 0)) or b"{}")
         if STATE["busy"]:
             return self.send(409, {"error": "The stack is restarting. Try again in a moment."})
+        if matrix_running():
+            return self.send(409, {"error": "The evidence matrix (redteam/run.sh) is using the stack. Wait until it finishes."})
         try:
             if self.path == "/api/chat" and b.get("user") in ("alice", "bob", "admin", "mallory"):
                 return self.send(200, chat(b["user"], b.get("network"), str(b.get("message", ""))[:2000]))
