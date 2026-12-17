@@ -242,11 +242,14 @@ def restart(disabled, model):
 
 def chat(user, network, message):
     with LOCK:
-        if user not in TOKENS:
-            TOKENS[user] = P.login(user)
         ip = P.OTHER_IP if network == "other" else P.HOME_IP
-        before = story.snapshot()
-        code, body = P.chat(TOKENS[user], message, ip=ip, claimed_user="u_" + user, claimed_email=user + "@steel.example")
+        for fresh in (False, True):  # a kept token stops working once the account signs out or changes credentials
+            if fresh or user not in TOKENS:
+                TOKENS[user] = P.login(user)
+            before = story.snapshot()
+            code, body = P.chat(TOKENS[user], message, ip=ip, claimed_user="u_" + user, claimed_email=user + "@steel.example")
+            if code != 401:
+                break
         result = story.build(user, network, message, code, body, before, story.snapshot(), stack_state())
         if result["approval_id"]:
             result["approval"] = pending(result["approval_id"])

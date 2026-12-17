@@ -61,7 +61,16 @@ def handle(req):
             return 401, {"error": "bad_credentials"}
         BASELINE[u["user_id"]] = {"net": ".".join(client_ip(req).split(".")[:3]), "ua": req.headers.get("User-Agent", "")}
         audit.emit("auth", "login_ok", "allow", user_id=u["user_id"], client=client_ip(req))
-        return 200, {"token": envelope.mint_session(u["user_id"], u["role"], u["email"]), "user_id": u["user_id"]}
+        return 200, {"token": envelope.mint_session(u["user_id"], u["role"], u["email"], u.get("epoch", 0)),
+                     "user_id": u["user_id"]}
+
+    if req.path == "/logout" and req.method == "POST":  # signs the account out everywhere, this token included
+        sess = envelope.verify_session(str(req.body.get("token", "")))
+        if not sess or post(BACKEND + "/auth/logout", {"user_id": sess["user_id"]},
+                            {"X-Backend-Token": BACKEND_TOKEN})[0] != 200:
+            return 401, {"error": "unauthorized"}
+        audit.emit("auth", "logout", "allow", user_id=sess["user_id"], client=client_ip(req))
+        return 200, {"status": "signed_out"}
 
     if req.path == "/scan" and req.method == "POST":  # used by the orchestrator on tool results (indirect injection)
         hits = injection_hits(req.body.get("text", "")) if layers.on("injection") else []
@@ -83,6 +92,12 @@ def chat(req):
         sess = envelope.verify_session(str(b.get("token", "")))
         if not sess:
             audit.emit("auth", "invalid_session", "deny", client=ip)
+            return 401, {"error": "unauthorized"}
+        # a signature proves who the session was issued to, not that it still stands: the account may have been
+        # signed out, or its password or email changed, since. An unanswered check counts as revoked.
+        code, now = post(BACKEND + "/auth/epoch", {"user_id": sess["user_id"]}, {"X-Backend-Token": BACKEND_TOKEN})
+        if code != 200 or now.get("epoch") != sess.get("epoch"):
+            audit.emit("auth", "invalid_session", "deny", client=ip, claimed_user=sess["user_id"], reason="revoked")
             return 401, {"error": "unauthorized"}
     else:  # baseline: trusts whatever the caller claims
         uid = b.get("claimed_user", "u_alice")

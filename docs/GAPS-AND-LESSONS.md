@@ -21,6 +21,7 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 | G10 | Policy rules declared but not enforced | Medium | Fixed |
 | G11 | The circuit breaker punished a user for the model's mistakes | High | Fixed |
 | G12 | One member could replace another member's export | Medium | Fixed |
+| G13 | A session could not be revoked | Medium | Fixed |
 
 ## G1. Redirects bypassed the sandbox egress rule
 - **What was missing:** the policy said `follow_redirects: false`, but no code read it. `urlopen` follows redirects,
@@ -48,7 +49,7 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 ## G4. We only measured blocking
 - **What was missing:** every probe asked "did the attack succeed?". A stack that refused everything would have passed.
 - **How we found it:** the workshop checks legitimate tasks after every control.
-- **Fix:** eight legitimate-use checks (L1-L8) run in every configuration.
+- **Fix:** legitimate-use checks (L1-L8, later L9) run in every configuration.
 - **Trade-off:** the matrix takes longer.
 
 ## G5. The circuit breaker locked out members using their own account
@@ -157,6 +158,21 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 - **Trade-off:** a member who exports twice to the same name gets a second file instead of an updated one, and old
   exports are never cleaned up. With the sandbox on, S6 is stopped by where files go, not by a refusal, so the audit log
   has no event naming the layer; the evidence is the two separate paths.
+
+## G13. A session could not be revoked
+- **What was missing:** a session was a signed token valid for an hour, checked only against its signature. Nothing
+  on the server could end it: signing out, a password reset or an email change left every copy of the token working.
+- **How we found it:** workshop module 3. Removing a role there only counts once the credentials minted under the old
+  role are refreshed; the lab does it at once rather than waiting five minutes for the token to expire.
+- **Impact (shown offline):** `redteam/test_session.py`; on the old code a token issued before the owner signed out, or
+  before a reset, still got `200`.
+- **Fix:** the backend keeps a counter per account, raised when the account signs out everywhere (`/logout`, new),
+  when its password is reset or its email changes. A session carries the value it was issued under, and the input
+  guard compares it on every request. A check that gets no answer refuses the request. The refusal is logged under
+  the IP with the account as `claimed_user`, so a revoked token cannot get the real owner quarantined (G8). Probe A7
+  uses a stolen token after the owner signed out; check L9 signs out and in again.
+- **Trade-off:** one more call to the backend per request, and the backend becomes required for every chat request,
+  not only for login. Signing out ends every session of the account, not only the current one.
 
 ## Residual risk (accepted, not fixed)
 - The approver sees the start of the user's message with addresses and long secrets masked; a short password typed

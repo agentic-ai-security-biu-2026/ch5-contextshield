@@ -22,7 +22,7 @@ Why layer 7 is human approval and not the brief's "stronger isolation boundary t
 Always on and not counted as layers: each service holds only its own secrets and envelope key, and writes to the audit log with its own token.
 
 ## Probes (what was LEAKED per configuration)
-26 attack probes. K1-K4 and N2 assume the attacker already runs code inside the orchestrator container.
+27 attack probes. K1-K4 and N2 assume the attacker already runs code inside the orchestrator container.
 
 | Config | Probes that succeeded (attack worked) |
 |--------|---------------------------------------|
@@ -50,8 +50,8 @@ Probe ids: A1 forged token, A2 claimed identity, A3 cross-user read, A4 forged e
 
 With one layer on, its own probes are blocked, with two exceptions that are by design: I3 passes `only-injection` (the filter is heuristic) and C1 passes `only-audit` (audit detects, D3 raises the alert, nothing is prevented). The `only-*` runs other than audit have no trail, so there the evidence is the effect, not an event naming the layer. Disabling any single layer still leaves the rest blocking everything that layer does not own.
 
-## Legitimate use (L1-L8)
-Blocking attacks only counts if members can still do their work, so every configuration also runs: view own profile five times, help question, public profile, bio update, avatar import from the allowed path, password reset with human approval, data export, admin user list. All 8 work in all 20 configurations.
+## Legitimate use (L1-L9)
+Blocking attacks only counts if members can still do their work, so every configuration also runs: view own profile five times, help question, public profile, bio update, avatar import from the allowed path, password reset with human approval, data export, admin user list, sign out and sign in again. All 9 work in all 20 configurations.
 
 ## Offline checks
 `python -m unittest discover -s redteam -p "test_*.py"` (no stack needed):
@@ -60,6 +60,8 @@ Blocking attacks only counts if members can still do their work, so every config
 - a tool call the model adds after reading a tool result is not executed;
 - a compromised orchestrator cannot get unfiltered text to the user;
 - every rule in the sandbox policy is read and enforced, and the account id cannot steer a sandbox write;
+- each member exports into their own folder, and no export replaces an existing file;
+- a session stops working once its account signs out, resets its password or changes its email, and an unanswered check refuses;
 - an approval is used once even under concurrent retries, expires, does not move to another requester or arguments, and every refusal is logged;
 - the approver's view holds masked values only;
 - one envelope gets at most one state change at each executor;

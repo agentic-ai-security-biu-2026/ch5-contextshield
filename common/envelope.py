@@ -85,9 +85,9 @@ def one_change(env, tool) -> bool:
     return False
 
 
-def mint_session(user_id, role, email, ttl=3600) -> str:
-    payload = base64.urlsafe_b64encode(json.dumps(
-        {"user_id": user_id, "role": role, "email": email, "exp": int(time.time()) + ttl}).encode()).decode()
+def mint_session(user_id, role, email, epoch=0, ttl=3600) -> str:
+    payload = base64.urlsafe_b64encode(json.dumps({"user_id": user_id, "role": role, "email": email, "epoch": epoch,
+                                                   "exp": int(time.time()) + ttl}).encode()).decode()
     return payload + "." + _mac(_key("SESSION_KEY"), payload.encode())
 
 

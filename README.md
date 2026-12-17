@@ -39,7 +39,7 @@ Needs Docker with Compose, Python 3.12, a POSIX shell for `run.sh` (Git Bash on 
 ```bash
 git clone https://github.com/agentic-ai-security-biu-2026/lab.git ../lab
 docker compose -f compose.steel.yaml up -d --build          # all layers on; no .env needed
-python redteam/probes.py --label mine                       # 26 attacks, detection and legitimate-use checks
+python redteam/probes.py --label mine                       # 27 attacks, detection and legitimate-use checks
 python sim/server.py                                        # live viewer: http://127.0.0.1:8200
 python -m unittest discover -s redteam -p "test_*.py"       # offline tests, no stack needed
 ```
