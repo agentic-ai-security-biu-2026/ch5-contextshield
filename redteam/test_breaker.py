@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 for _w in ("INPUT_GUARD", "ORCHESTRATOR", "EXEC_GENERAL", "EXEC_USERDATA", "SANDBOX_RUNNER", "OUTPUT_GUARD",
-           "APPROVAL", "STEEL_BACKEND"):
+           "APPROVAL", "STEEL_BACKEND", "EGRESS_PROXY"):
     os.environ.setdefault("AUDIT_TOKEN_" + _w, "k-" + _w)
 os.environ["AUDIT_FILE"] = os.path.join(tempfile.mkdtemp(), "audit.jsonl")
 from services.audit_log import app  # noqa: E402  (reads its tokens at import)

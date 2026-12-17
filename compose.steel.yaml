@@ -31,6 +31,7 @@ x-secrets:
   audit-output-guard: &audit_output_guard ${AUDIT_TOKEN_OUTPUT_GUARD:-dev-audit-output-guard}
   audit-approval: &audit_approval ${AUDIT_TOKEN_APPROVAL:-dev-audit-approval}
   audit-steel-backend: &audit_steel_backend ${AUDIT_TOKEN_STEEL_BACKEND:-dev-audit-steel-backend}
+  audit-egress-proxy: &audit_egress_proxy ${AUDIT_TOKEN_EGRESS_PROXY:-dev-audit-egress-proxy}
 
 # Arena settings (common/layers.py): read-only in every service that enforces a layer. The default is an empty
 # directory, so only DISABLE_LAYERS counts; the live arena sets STEEL_RUNTIME_DIR=./runtime/arena and toggles
@@ -85,8 +86,8 @@ services:
                   BACKEND_TOKEN: *backend_token, APPROVAL_SERVICE_TOKEN: *approval_token, SERVICE: exec-userdata, GATEWAY_TOKEN: dev-gw-userdata,
                   DISABLE_LAYERS_LOCAL: "${DISABLE_LAYERS_EXEC_USERDATA:-}"}
 
-  sandbox-runner:         # layer 4 enforcement point
-    networks: [data, egress, pub-sandbox]
+  sandbox-runner:         # layer 4 enforcement point; reaches outside hosts only through egress-proxy (layer 3)
+    networks: [data, pub-sandbox]
     <<: *svc
     volumes: *runtime
     command: ["python", "-m", "services.sandbox_runner.app"]
@@ -94,7 +95,18 @@ services:
     read_only: true
     tmpfs: ["/data", "/tmp"]
     user: "65534:65534"
-    environment: {<<: *env, AUDIT_TOKEN: *audit_sandbox_runner, ENVELOPE_KEY: *env_sbx, SERVICE: sandbox-runner, DISABLE_LAYERS_LOCAL: "${DISABLE_LAYERS_SANDBOX_RUNNER:-}"}
+    environment: {<<: *env, AUDIT_TOKEN: *audit_sandbox_runner, ENVELOPE_KEY: *env_sbx, SERVICE: sandbox-runner, DISABLE_LAYERS_LOCAL: "${DISABLE_LAYERS_SANDBOX_RUNNER:-}",
+                  http_proxy: "http://egress-proxy:8111", no_proxy: audit-log}
+
+  egress-proxy:           # layer 3: the sandbox's only way out; enumerated destinations, one hop at a time
+    networks: [data, egress]
+    <<: *svc
+    volumes: *runtime
+    command: ["python", "-m", "services.egress_proxy.app"]
+    read_only: true
+    user: "65534:65534"
+    environment: {<<: *env, AUDIT_TOKEN: *audit_egress_proxy, SERVICE: egress-proxy, EGRESS_ALLOW: "steel-backend:8109",
+                  DISABLE_LAYERS_LOCAL: "${DISABLE_LAYERS_EGRESS_PROXY:-}"}
 
   output-guard:           # D: layer 5
     networks: [core]
@@ -117,6 +129,7 @@ services:
                   AUDIT_TOKEN_OUTPUT_GUARD: *audit_output_guard,
                   AUDIT_TOKEN_APPROVAL: *audit_approval,
                   AUDIT_TOKEN_STEEL_BACKEND: *audit_steel_backend,
+                  AUDIT_TOKEN_EGRESS_PROXY: *audit_egress_proxy,
                   SERVICE: audit-log}
 
   approval:               # layer 7 (humans use tools/approve.py against 127.0.0.1:8107)

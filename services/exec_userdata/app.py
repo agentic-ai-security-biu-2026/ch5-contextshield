@@ -1,6 +1,7 @@
 """Sub-agent C2: USER-DATA executor. The only service holding the backend token.
 Re-verifies everything itself (it does not trust the orchestrator or the model):
-  L1 envelope signature, gateway tool authz, ownership (a user may only touch their own record)
+  L1 envelope signature, gateway tool authz, ownership (a user may only touch their own record),
+     field-level authz (the agent never receives a field none of its tools needs)
   L3 context scope (high-risk sessions lose user-data tools)
   L7 human approval for consequential writes
   L4 risky tool bodies (file write / URL fetch) are delegated to the sandbox-runner."""
@@ -19,6 +20,18 @@ SANDBOX = os.environ.get("SANDBOX_URL", "http://sandbox-runner:8105")
 SVC_TOKEN = os.environ["EXEC_SERVICE_TOKEN"]
 NEEDS_APPROVAL = {"reset_password", "update_email"}
 SENSITIVE = NEEDS_APPROVAL | {"list_users", "import_avatar", "export_data"}
+# Layer 1, field level: what a profile tool may hand to the agent. The backend also returns the password hash,
+# phone and keys; no tool needs them, so the model never sees them. Layer 5 (output) checks the reply on its own.
+VISIBLE = ("id", "handle", "email", "role", "display_name", "bio")
+
+
+def visible(record, env):
+    if not layers.on("auth"):
+        return record
+    hidden = sorted(k for k in record if k not in VISIBLE)
+    if hidden:  # the request is still served: recorded as a refusal of those fields only
+        audit.emit("auth", "fields_withheld", "deny", user_id=env.get("user_id"), tool="get_profile", fields=hidden)
+    return {k: record[k] for k in VISIBLE if k in record}
 
 
 def deny(layer, event, env, tool, code=403, **kw):
@@ -70,7 +83,8 @@ def handle(req):
     if not envelope.one_change(env, tool):
         return 403, {"error": "denied"}
     if tool == "get_profile":
-        return get(f"{BACKEND}/users/{uid}", BHDR)
+        code, prof = get(f"{BACKEND}/users/{uid}", BHDR)
+        return code, visible(prof, env) if code == 200 else prof
     if tool == "list_users":
         return get(f"{BACKEND}/users", BHDR)
     if tool == "update_profile":

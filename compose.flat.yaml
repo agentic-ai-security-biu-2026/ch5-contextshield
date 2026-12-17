@@ -13,6 +13,7 @@ services:
   llm-gateway: {networks: [flat]}
   steel-backend: {networks: [flat]}
   evil-server: {networks: [flat]}
+  egress-proxy: {networks: [flat]}
   gw-general: {networks: [flat]}
   gw-userdata: {networks: [flat]}
 networks:

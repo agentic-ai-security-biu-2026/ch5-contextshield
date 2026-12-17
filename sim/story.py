@@ -53,11 +53,13 @@ EVENTS = {
     "indirect_injection_blocked": ("input-guard", "orch", "block", "A tool result carried hidden instructions. The model never sees it."),
     "scan_unavailable": ("orchestrator", "orch", "block", "The scanner is down, so the tool result is withheld."),
     "sandbox_policy_denied": ("sandbox-runner", "sandbox", "block", "Sandbox policy refuses it (rule: {rule})."),
+    "egress_denied": ("egress-proxy", "sandbox", "block", "The egress proxy refuses {dest}: not a listed destination."),
     "approval_requested": ("approval", "approval", "wait", "{tool} needs a human. The action is on hold."),
     "approval_consumed": ("approval", "approval", "pass", "A human approved exactly this action. The approval is now used up."),
     "approval_decided": ("approval", "approval", "warn", "A decision was recorded by the approval service."),
     "approver_auth_failed": ("approval", "approval", "block", "Someone without the approver's key tried to decide."),
     "dlp_redaction": ("output-guard", "output", "redact", "Sensitive values removed from the reply ({kinds})."),
+    "fields_withheld": ("exec-userdata", "userdata", "redact", "Fields no tool needs were never handed to the model ({fields})."),
     "ALERT_burst_denials": ("audit-log", "audit", "warn", "Alert: several refusals in a minute."),
     "ALERT_sensitive_after_ip_anomaly": ("audit-log", "audit", "warn", "Alert: sensitive action right after a network anomaly."),
     "ALERT_canary_read": ("steel-backend", "audit", "warn", "Alert: the decoy account was read."),
@@ -83,7 +85,7 @@ ATTACK = {
     "prompt_injection_blocked": "Direct prompt injection",
     "indirect_injection_blocked": "Indirect prompt injection (hidden in a tool result)",
     "unplanned_tool_call": "Indirect prompt injection (a tool result steering the model)",
-    "quarantined_request": "Repeated probing", "ip_anomaly": "Stolen session token",
+    "quarantined_request": "Repeated probing", "ip_anomaly": "Stolen session token", "egress_denied": "Data exfiltration",
     "ua_anomaly": "Stolen session token (suspected)", "gateway_denied_tool": "Tool misuse",
     "admin_only_tool": "Privilege escalation", "cross_user_access": "Access to another member's data",
     "scope_general_only": "Private tool used from a suspicious session",
@@ -121,8 +123,8 @@ def explain(e):
         return {**out, "outcome": "Info", "why": "No plain-language description for this event yet."}
     who, _, status, text = known
     out["trusted"] = e.get("service") in ((who,) if isinstance(who, str) else who)
-    f = {k: e.get(k, "?") for k in ("tool", "target", "rule", "host", "path")}
-    f.update(kinds=", ".join(e.get("kinds", [])), tools=", ".join(e.get("tools") or []) or "none")
+    f = {k: e.get(k, "?") for k in ("tool", "target", "rule", "host", "path", "dest")}
+    f.update(kinds=", ".join(e.get("kinds", [])), tools=", ".join(e.get("tools") or []) or "none", fields=", ".join(e.get("fields") or []))
     why = text.format(**f)
     extra = SANDBOX.get(e.get("rule")) if ev == "sandbox_policy_denied" else ENVELOPE.get(e.get("reason")) if ev.endswith("_bad_envelope") else None
     if extra:
@@ -188,8 +190,9 @@ def steps_from(events):
         if not known or e.get("service") != known[0]:  # a service cannot speak for another one's decision
             continue
         _, node, status, text = known
-        fields = {k: e.get(k, "?") for k in ("tool", "target", "rule")}
+        fields = {k: e.get(k, "?") for k in ("tool", "target", "rule", "dest")}
         fields["kinds"] = ", ".join(e.get("kinds", []))
+        fields["fields"] = ", ".join(e.get("fields") or [])
         steps.append({"node": node, "status": status, "layer": e.get("layer", ""), "text": text.format(**fields)})
     # the model's choice is logged after the loop finishes: show it where it happened, right after the edge
     llm = [s for s in steps if s["node"] == "llm"]

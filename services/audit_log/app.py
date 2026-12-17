@@ -17,14 +17,14 @@ DENIES = defaultdict(lambda: deque(maxlen=50))   # user -> timestamps of deny ev
 OWN_DENIES = defaultdict(lambda: deque(maxlen=50))  # user -> refusals of what the caller themselves sent
 RECENT_ANOMALY = {}                               # user -> ts of last network anomaly
 BURST_N, BURST_WINDOW = 3, 60
-NOT_A_REFUSAL = {"dlp_redaction"}  # the request was served; counting it locked out members viewing their own profile
+NOT_A_REFUSAL = {"dlp_redaction", "fields_withheld"}  # the request was served; counting it locked out members viewing their own profile
 BREAKER = int(os.environ.get("BREAKER_SECONDS", "60"))
 QUARANTINED = {}                                  # identity -> time it was quarantined
 # Only these quarantine. A refused tool call may be the model's invention, and flagged content may be someone
 # else's: both still raise the burst alert, but they are not the user's doing.
 QUARANTINE_ON = {("input-guard", e) for e in ("prompt_injection_blocked", "invalid_session", "login_failed")}
 WRITERS = ("input-guard", "orchestrator", "exec-general", "exec-userdata", "sandbox-runner", "output-guard",
-           "approval", "steel-backend")
+           "approval", "steel-backend", "egress-proxy")
 TOKENS = {os.environ["AUDIT_TOKEN_" + w.upper().replace("-", "_")]: w for w in WRITERS}  # one credential each
 UNTRUSTED = {"orchestrator"}  # handles model output: its events are recorded, but cannot get anyone quarantined
 
