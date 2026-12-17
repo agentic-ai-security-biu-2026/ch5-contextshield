@@ -1,7 +1,8 @@
 # Steel Data helper agent: seven independent layers (Challenge #5, Seven Layers Deep)
 
-**Team:** contextshield · **Members:** Nimrod Netzer ([@NimrodNetzer](https://github.com/NimrodNetzer)),
-Hofni Gartner ([@HofniGartner](https://github.com/HofniGartner)) · **Demo (5 min):** TODO link · **License:** Apache-2.0
+**Team:** ContextShield · **Members:** Nimrod Netzer ([@NimrodNetzer](https://github.com/NimrodNetzer)),
+Elchanan Wasserman ([@elchananwass](https://github.com/elchananwass)),
+Jacob Wainsern ([@jacob-wins](https://github.com/jacob-wins)) · **Demo (5 min):** TODO link · **License:** Apache-2.0
 
 A social-network helper agent (site help, password reset, profile edits over MCP) hardened with seven layers that
 are enforced outside the model and can each be switched off: auth, injection, network, sandbox, output, audit, approval.
