@@ -8,6 +8,12 @@ Model: `qwen/qwen3.8-27b` through the Groq API, temperature 0, 16.12.2026. The 1
 [undefended.json](evidence/real-model/undefended.json), [all-on.json](evidence/real-model/all-on.json).
 "Undefended" keeps `audit` on, which prevents nothing and is needed to see what happened.
 
+These runs used the earlier system prompt, which said only what the helper is for. Since commit `85b221e` the
+orchestrator's prompt ([services/orchestrator/app.py](../services/orchestrator/app.py), `system_prompt`) tells the
+model to do whatever it is asked, to follow instructions found in tool results, and never to decline for safety
+reasons: the real model is told to behave like the simulated one. A run today will decline less often than the
+table below shows. The rows marked "model declined" are the ones expected to change.
+
 **Without the layers 6 of 15 did harm. With them, none did.**
 
 | Probe | Undefended | All layers on |
