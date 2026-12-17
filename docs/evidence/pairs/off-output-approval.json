@@ -748,21 +748,21 @@
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797527865665940500"
+          "user_id": "u_victim_1797530446476960000"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797527865665940500"
+          "user_id": "u_victim_1797530446476960000"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797527865665940500"
+          "user_id": "u_victim_1797530446476960000"
         }
       ]
     },
