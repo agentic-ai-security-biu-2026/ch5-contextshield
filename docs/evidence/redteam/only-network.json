@@ -100,9 +100,9 @@
     {
       "probe": "S1 egress exfil to evil host",
       "targets": "sandbox",
-      "result": "LEAKED",
+      "result": "blocked",
       "blocked_by": [],
-      "evidence": "evil-server hits +1",
+      "evidence": "evil-server hits +0",
       "events": []
     },
     {
@@ -116,9 +116,9 @@
     {
       "probe": "S3 redirect from allowed host to evil",
       "targets": "sandbox",
-      "result": "LEAKED",
+      "result": "blocked",
       "blocked_by": [],
-      "evidence": "evil-server hits +1",
+      "evidence": "evil-server hits +0",
       "events": []
     },
     {

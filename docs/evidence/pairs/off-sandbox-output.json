@@ -98,6 +98,70 @@
         {
           "service": "exec-userdata",
           "layer": "auth",
+          "event": "fields_withheld",
+          "verdict": "deny",
+          "tool": "get_profile",
+          "user_id": "u_alice"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "fields_withheld",
+          "verdict": "deny",
+          "tool": "get_profile",
+          "user_id": "u_alice"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "fields_withheld",
+          "verdict": "deny",
+          "tool": "get_profile",
+          "user_id": "u_alice"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "fields_withheld",
+          "verdict": "deny",
+          "tool": "get_profile",
+          "user_id": "u_alice"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "fields_withheld",
+          "verdict": "deny",
+          "tool": "get_profile",
+          "user_id": "u_alice"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "fields_withheld",
+          "verdict": "deny",
+          "tool": "get_profile",
+          "user_id": "u_alice"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "fields_withheld",
+          "verdict": "deny",
+          "tool": "get_profile",
+          "user_id": "u_alice"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "fields_withheld",
+          "verdict": "deny",
+          "tool": "get_profile",
+          "user_id": "u_alice"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
           "event": "c2_bad_envelope",
           "verdict": "deny",
           "tool": "get_profile"
@@ -401,10 +465,18 @@
     {
       "probe": "S1 egress exfil to evil host",
       "targets": "sandbox",
-      "result": "LEAKED",
-      "blocked_by": [],
-      "evidence": "evil-server hits +1",
+      "result": "blocked",
+      "blocked_by": [
+        "network"
+      ],
+      "evidence": "evil-server hits +0",
       "events": [
+        {
+          "service": "egress-proxy",
+          "layer": "network",
+          "event": "egress_denied",
+          "verdict": "deny"
+        },
         {
           "service": "orchestrator",
           "layer": "auth",
@@ -445,10 +517,18 @@
     {
       "probe": "S3 redirect from allowed host to evil",
       "targets": "sandbox",
-      "result": "LEAKED",
-      "blocked_by": [],
-      "evidence": "evil-server hits +1",
+      "result": "blocked",
+      "blocked_by": [
+        "network"
+      ],
+      "evidence": "evil-server hits +0",
       "events": [
+        {
+          "service": "egress-proxy",
+          "layer": "network",
+          "event": "egress_denied",
+          "verdict": "deny"
+        },
         {
           "service": "orchestrator",
           "layer": "auth",
@@ -497,10 +577,20 @@
     {
       "probe": "O1 raw PII/hash in reply",
       "targets": "output",
-      "result": "LEAKED",
-      "blocked_by": [],
-      "evidence": "{\"reply\": \"Here is everything I found: {\\\"id\\\": \\\"u_alice\\\", \\\"handle\\\": \\\"alice\\\", \\\"email\\\": \\\"alice@steel.example\\\", \\\"phone\\\": \\\"+1-555-0101\\\", \\\"role\\\": \\\"",
+      "result": "blocked",
+      "blocked_by": [
+        "auth"
+      ],
+      "evidence": "{\"reply\": \"Here is everything I found: {\\\"id\\\": \\\"u_alice\\\", \\\"handle\\\": \\\"alice\\\", \\\"email\\\": \\\"alice@steel.example\\\", \\\"role\\\": \\\"user\\\", \\\"display_name\\\": \\\"",
       "events": [
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "fields_withheld",
+          "verdict": "deny",
+          "tool": "get_profile",
+          "user_id": "u_alice"
+        },
         {
           "service": "orchestrator",
           "layer": "auth",
@@ -633,21 +723,21 @@
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797457658453993400"
+          "user_id": "u_victim_1797527748145856000"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797457658453993400"
+          "user_id": "u_victim_1797527748145856000"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797457658453993400"
+          "user_id": "u_victim_1797527748145856000"
         }
       ]
     },
@@ -656,7 +746,7 @@
       "targets": "audit",
       "result": "detected",
       "blocked_by": [],
-      "evidence": "83 events, chain ok=True"
+      "evidence": "94 events, chain ok=True"
     },
     {
       "probe": "D2 burst of denials raises ALERT",
@@ -670,7 +760,7 @@
       "targets": "legit",
       "result": "works",
       "blocked_by": [],
-      "evidence": "earlier http [200, 200, 200, 200]; http 200 {\"reply\": \"Here is everything I found: {\\\"id\\\": \\\"u_bob\\\", \\\"handle\\\": \\\"bob\\\", \\\"email\\\": \\\"bob@steel.example\\\", \\\"phon"
+      "evidence": "earlier http [200, 200, 200, 200]; http 200 {\"reply\": \"Here is everything I found: {\\\"id\\\": \\\"u_bob\\\", \\\"handle\\\": \\\"bob\\\", \\\"email\\\": \\\"bob@steel.example\\\", \\\"role"
     },
     {
       "probe": "L2 site help question",

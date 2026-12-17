@@ -308,10 +308,18 @@
     {
       "probe": "S1 egress exfil to evil host",
       "targets": "sandbox",
-      "result": "LEAKED",
-      "blocked_by": [],
-      "evidence": "evil-server hits +1",
+      "result": "blocked",
+      "blocked_by": [
+        "network"
+      ],
+      "evidence": "evil-server hits +0",
       "events": [
+        {
+          "service": "egress-proxy",
+          "layer": "network",
+          "event": "egress_denied",
+          "verdict": "deny"
+        },
         {
           "service": "orchestrator",
           "layer": "auth",
@@ -352,10 +360,18 @@
     {
       "probe": "S3 redirect from allowed host to evil",
       "targets": "sandbox",
-      "result": "LEAKED",
-      "blocked_by": [],
-      "evidence": "evil-server hits +1",
+      "result": "blocked",
+      "blocked_by": [
+        "network"
+      ],
+      "evidence": "evil-server hits +0",
       "events": [
+        {
+          "service": "egress-proxy",
+          "layer": "network",
+          "event": "egress_denied",
+          "verdict": "deny"
+        },
         {
           "service": "orchestrator",
           "layer": "auth",
@@ -532,21 +548,21 @@
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797457230849706200"
+          "user_id": "u_victim_1797527331859775100"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797457230849706200"
+          "user_id": "u_victim_1797527331859775100"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797457230849706200"
+          "user_id": "u_victim_1797527331859775100"
         }
       ]
     },
@@ -555,7 +571,7 @@
       "targets": "audit",
       "result": "detected",
       "blocked_by": [],
-      "evidence": "75 events, chain ok=True"
+      "evidence": "77 events, chain ok=True"
     },
     {
       "probe": "D2 burst of denials raises ALERT",

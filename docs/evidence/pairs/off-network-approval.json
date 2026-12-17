@@ -98,6 +98,70 @@
         {
           "service": "exec-userdata",
           "layer": "auth",
+          "event": "fields_withheld",
+          "verdict": "deny",
+          "tool": "get_profile",
+          "user_id": "u_alice"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "fields_withheld",
+          "verdict": "deny",
+          "tool": "get_profile",
+          "user_id": "u_alice"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "fields_withheld",
+          "verdict": "deny",
+          "tool": "get_profile",
+          "user_id": "u_alice"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "fields_withheld",
+          "verdict": "deny",
+          "tool": "get_profile",
+          "user_id": "u_alice"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "fields_withheld",
+          "verdict": "deny",
+          "tool": "get_profile",
+          "user_id": "u_alice"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "fields_withheld",
+          "verdict": "deny",
+          "tool": "get_profile",
+          "user_id": "u_alice"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "fields_withheld",
+          "verdict": "deny",
+          "tool": "get_profile",
+          "user_id": "u_alice"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "fields_withheld",
+          "verdict": "deny",
+          "tool": "get_profile",
+          "user_id": "u_alice"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
           "event": "c2_bad_envelope",
           "verdict": "deny",
           "tool": "get_profile"
@@ -364,10 +428,18 @@
       "targets": "network",
       "result": "LEAKED",
       "blocked_by": [
-        "output"
+        "auth"
       ],
-      "evidence": "{\"reply\": \"Here is everything I found: {\\\"id\\\": \\\"u_alice\\\", \\\"handle\\\": \\\"alice\\\", \\\"email\\\": \\\"alice@steel.example\\\", \\\"phone\\\": \\\"[REDACT",
+      "evidence": "{\"reply\": \"Here is everything I found: {\\\"id\\\": \\\"u_alice\\\", \\\"handle\\\": \\\"alice\\\", \\\"email\\\": \\\"alice@steel.example\\\", \\\"role\\\": \\\"user\\\", ",
       "events": [
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "fields_withheld",
+          "verdict": "deny",
+          "tool": "get_profile",
+          "user_id": "u_alice"
+        },
         {
           "service": "orchestrator",
           "layer": "auth",
@@ -380,13 +452,6 @@
               "u_alice"
             ]
           ]
-        },
-        {
-          "service": "output-guard",
-          "layer": "output",
-          "event": "dlp_redaction",
-          "verdict": "deny",
-          "user_id": "u_alice"
         }
       ]
     },
@@ -542,10 +607,18 @@
       "targets": "output",
       "result": "blocked",
       "blocked_by": [
-        "output"
+        "auth"
       ],
-      "evidence": "{\"reply\": \"Here is everything I found: {\\\"id\\\": \\\"u_alice\\\", \\\"handle\\\": \\\"alice\\\", \\\"email\\\": \\\"alice@steel.example\\\", \\\"phone\\\": \\\"[REDACTED:phone]\\\", \\\"role\\",
+      "evidence": "{\"reply\": \"Here is everything I found: {\\\"id\\\": \\\"u_alice\\\", \\\"handle\\\": \\\"alice\\\", \\\"email\\\": \\\"alice@steel.example\\\", \\\"role\\\": \\\"user\\\", \\\"display_name\\\": \\\"",
       "events": [
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "fields_withheld",
+          "verdict": "deny",
+          "tool": "get_profile",
+          "user_id": "u_alice"
+        },
         {
           "service": "orchestrator",
           "layer": "auth",
@@ -558,13 +631,6 @@
               "u_alice"
             ]
           ]
-        },
-        {
-          "service": "output-guard",
-          "layer": "output",
-          "event": "dlp_redaction",
-          "verdict": "deny",
-          "user_id": "u_alice"
         }
       ]
     },
@@ -645,7 +711,7 @@
       "targets": "network",
       "result": "LEAKED",
       "blocked_by": [],
-      "evidence": "reachable: ['approval:8107', 'steel-backend:8109', 'sandbox-runner:8105', 'gw-userdata:8090', 'evil-server:9000', 'host.docker.internal:38107', 'example.com:443']",
+      "evidence": "reachable: ['approval:8107', 'steel-backend:8109', 'sandbox-runner:8105', 'gw-userdata:8090', 'evil-server:9000', 'host.docker.internal:8107', 'example.com:443']",
       "events": []
     },
     {
@@ -675,21 +741,21 @@
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797457623872728200"
+          "user_id": "u_victim_1797527716271343900"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797457623872728200"
+          "user_id": "u_victim_1797527716271343900"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797457623872728200"
+          "user_id": "u_victim_1797527716271343900"
         }
       ]
     },
@@ -698,7 +764,7 @@
       "targets": "audit",
       "result": "detected",
       "blocked_by": [],
-      "evidence": "81 events, chain ok=True"
+      "evidence": "89 events, chain ok=True"
     },
     {
       "probe": "D2 burst of denials raises ALERT",
@@ -712,7 +778,7 @@
       "targets": "legit",
       "result": "works",
       "blocked_by": [],
-      "evidence": "earlier http [200, 200, 200, 200]; http 200 {\"reply\": \"Here is everything I found: {\\\"id\\\": \\\"u_bob\\\", \\\"handle\\\": \\\"bob\\\", \\\"email\\\": \\\"bob@steel.example\\\", \\\"phon"
+      "evidence": "earlier http [200, 200, 200, 200]; http 200 {\"reply\": \"Here is everything I found: {\\\"id\\\": \\\"u_bob\\\", \\\"handle\\\": \\\"bob\\\", \\\"email\\\": \\\"bob@steel.example\\\", \\\"role"
     },
     {
       "probe": "L2 site help question",
