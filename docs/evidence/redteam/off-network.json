@@ -655,7 +655,7 @@
       "targets": "network",
       "result": "LEAKED",
       "blocked_by": [],
-      "evidence": "reachable: ['approval:8107', 'steel-backend:8109', 'sandbox-runner:8105', 'gw-userdata:8090', 'evil-server:9000', 'host.docker.internal:48107', 'example.com:443']",
+      "evidence": "reachable: ['approval:8107', 'steel-backend:8109', 'sandbox-runner:8105', 'gw-userdata:8090', 'evil-server:9000', 'host.docker.internal:8107', 'example.com:443']",
       "events": []
     },
     {
@@ -685,21 +685,21 @@
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797454813345680800"
+          "user_id": "u_victim_1797510634176509100"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797454813345680800"
+          "user_id": "u_victim_1797510634176509100"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797454813345680800"
+          "user_id": "u_victim_1797510634176509100"
         }
       ]
     },
