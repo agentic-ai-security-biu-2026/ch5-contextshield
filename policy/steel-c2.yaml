@@ -7,6 +7,10 @@ paths:
   write:
     - /data/exports
     - /data/avatars
+  per_user:             # each account writes only in <folder>/<account id>/
+    - /data/exports
+  create_only:          # files here may be created, never replaced (a taken name gets -2, -3...)
+    - /data/exports
 processes:
   allow:
     - tool_import_avatar

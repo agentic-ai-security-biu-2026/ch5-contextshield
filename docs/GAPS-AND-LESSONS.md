@@ -20,6 +20,7 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 | G9 | Output filtering depended on the untrusted orchestrator | Medium | Fixed |
 | G10 | Policy rules declared but not enforced | Medium | Fixed |
 | G11 | The circuit breaker punished a user for the model's mistakes | High | Fixed |
+| G12 | One member could replace another member's export | Medium | Fixed |
 
 ## G1. Redirects bypassed the sandbox egress rule
 - **What was missing:** the policy said `follow_redirects: false`, but no code read it. `urlopen` follows redirects,
@@ -142,13 +143,28 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 - **Trade-off:** someone probing other accounts through the chat is refused every time and raises an alert, but is no
   longer quarantined automatically.
 
+## G12. One member could replace another member's export
+- **What was missing:** every member exported into the same folder, under a file name they chose, and the sandbox
+  opened the file for writing. The policy said where the sandbox may write, not what it may do there.
+- **How we found it:** a second pass over the workshop. Its "delete reports" attack shows that write access to a folder
+  also allows destroying what is already in it, and that OpenShell paths are only read-only or read-write.
+- **Impact (demonstrated):** with every layer on, bob exported to `gap1-shared.json`, alice exported to the same name,
+  and the file held alice's data. No layer refused anything. Probe S6 now repeats this in every configuration.
+- **Fix:** two sandbox rules. `paths.per_user` gives each member their own folder (`/data/exports/<account id>/`), and
+  an export without a plain account id is refused. `paths.create_only` never opens an existing file: a taken name
+  becomes `name-2`, `name-3`. Both are in `policy/steel-c2.yaml`, so turning the sandbox off brings the old behaviour
+  back.
+- **Trade-off:** a member who exports twice to the same name gets a second file instead of an updated one, and old
+  exports are never cleaned up. With the sandbox on, S6 is stopped by where files go, not by a refusal, so the audit log
+  has no event naming the layer; the evidence is the two separate paths.
+
 ## Residual risk (accepted, not fixed)
 - The approver sees the start of the user's message with addresses and long secrets masked; a short password typed
   into the chat would still show. Pending approvals live in memory and are lost on restart.
 - Log integrity is checked in memory only, not against the file on disk.
 - The network context check is skipped after a restart (no baseline) and trusts `X-Forwarded-For`.
 - No personal-data check on input. The output filter is regex-based and encoding gets past it.
-- Data export can overwrite an existing file.
+- Exports are never deleted, so the folder grows without limit.
 - A signed envelope is not bound to a tool or its arguments.
 - Injection detection is heuristic, and screening of tool results still depends on the orchestrator.
 - The model is simulated, the sandbox is OpenShell-shaped rather than real OpenShell, and most containers run as root.

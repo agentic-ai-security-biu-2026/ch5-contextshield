@@ -16,7 +16,7 @@ from services.sandbox_runner import app  # noqa: E402
 
 KEYS = {"ENVELOPE_KEY_" + a.upper().replace("-", "_"): "k-" + a for a in envelope.AUDIENCES}
 AVATAR = {"tool": "import_avatar", "url": "http://steel-backend:8109/static/avatar.png"}
-EXPORT = {"tool": "export_data", "filename": "mine.json"}
+EXPORT = {"tool": "export_data", "user_id": "u_alice", "filename": "mine.json"}
 
 
 def run(body, section=None, key=None, value=None):

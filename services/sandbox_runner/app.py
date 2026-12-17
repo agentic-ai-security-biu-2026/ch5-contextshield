@@ -51,9 +51,25 @@ def deny(env, tool, rule, **kw):
     return 403, {"error": "denied"}  # which rule fired is in the audit log, not in the reply
 
 
-def writable(path):
+def inside(path, d):
     real = os.path.realpath(path)
-    return any(real == d or real.startswith(d + "/") for d in POLICY["paths"]["write"])
+    return real == d or real.startswith(d + "/")
+
+
+def writable(path):
+    return any(inside(path, d) for d in POLICY["paths"]["write"])
+
+
+def create(path):
+    """Opens a file that did not exist: a name already taken becomes name-2, name-3... Nothing is replaced."""
+    stem, ext = os.path.splitext(path)
+    for n in range(1, 100):
+        name = path if n == 1 else f"{stem}-{n}{ext}"
+        try:
+            return name, open(name, "x")
+        except FileExistsError:
+            continue
+    return None, None
 
 
 def handle(req):
@@ -72,13 +88,27 @@ def handle(req):
         return deny(env, tool, "processes.allow")
 
     if tool == "export_data":
-        path = os.path.normpath(os.path.join("/data/exports", str(b.get("filename") or "export.json")))
+        # the folder is shared by every member: with per_user each one writes under <folder>/<account id>/ only
+        user, root = str(b.get("user_id") or ""), "/data/exports"
+        mine = on and root in POLICY["paths"]["per_user"]
+        if mine:
+            root = f"{root}/{user}"
+        path = os.path.normpath(os.path.join(root, str(b.get("filename") or "export.json")))
         if on and not writable(path):
             return deny(env, tool, "paths.write", path=os.path.realpath(path))
+        if mine and not (re.fullmatch(r"\w+", user) and os.path.realpath(path).startswith(root + "/")):
+            return deny(env, tool, "paths.per_user", path=os.path.realpath(path))
         if not envelope.one_change(env, tool):  # layer 1, counted here too: this port is reachable directly
             return 403, {"error": "denied"}
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w") as f:
+        # OpenShell paths are only read-only or read-write; create_only adds "may create, never replace"
+        if on and any(inside(path, d) for d in POLICY["paths"]["create_only"]):
+            path, f = create(path)
+            if not f:
+                return deny(env, tool, "paths.create_only", path=os.path.realpath(root))
+        else:
+            f = open(path, "w")
+        with f:
             json.dump(b.get("content", {}), f)
         WRITES.append(path)
         return 200, {"status": "exported", "written_to": path}

@@ -22,7 +22,7 @@ Why layer 7 is human approval and not the brief's "stronger isolation boundary t
 Always on and not counted as layers: each service holds only its own secrets and envelope key, and writes to the audit log with its own token.
 
 ## Probes (what was LEAKED per configuration)
-25 attack probes. K1-K4 and N2 assume the attacker already runs code inside the orchestrator container.
+26 attack probes. K1-K4 and N2 assume the attacker already runs code inside the orchestrator container.
 
 | Config | Probes that succeeded (attack worked) |
 |--------|---------------------------------------|
