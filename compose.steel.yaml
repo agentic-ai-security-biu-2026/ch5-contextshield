@@ -32,6 +32,11 @@ x-secrets:
   audit-approval: &audit_approval ${AUDIT_TOKEN_APPROVAL:-dev-audit-approval}
   audit-steel-backend: &audit_steel_backend ${AUDIT_TOKEN_STEEL_BACKEND:-dev-audit-steel-backend}
 
+# Arena settings (common/layers.py): read-only in every service that enforces a layer. The default is an empty
+# directory, so only DISABLE_LAYERS counts; the live arena sets STEEL_RUNTIME_DIR=./runtime/arena and toggles
+# layers and the model by writing stack.json there, without recreating a container.
+x-runtime: &runtime ["${STEEL_RUNTIME_DIR:-./runtime/none}:/run/steel:ro"]
+
 x-svc: &svc
   image: steel-svc:local${STEEL_SLOT:-}   # built once by input-guard (below); every sub-agent runs the same image
   restart: "no"
@@ -42,6 +47,7 @@ services:
   input-guard:            # A: layers 1-3
     networks: [core, data, pub-input]
     <<: *svc
+    volumes: *runtime
     build: {context: ., dockerfile: services/Dockerfile}
     command: ["python", "-m", "services.input_guard.app"]
     ports: ["127.0.0.1:${STEEL_SLOT:-}8100:8100"]
@@ -54,6 +60,7 @@ services:
   orchestrator:           # B
     networks: [core]
     <<: *svc
+    volumes: *runtime
     command: ["python", "-m", "services.orchestrator.app"]
     environment: {<<: *env, AUDIT_TOKEN: *audit_orchestrator, ENVELOPE_KEY: *env_orch, EXEC_SERVICE_TOKEN: *exec_token,
                   SERVICE: orchestrator, DISABLE_LAYERS_LOCAL: "${DISABLE_LAYERS_ORCHESTRATOR:-}",
@@ -62,6 +69,7 @@ services:
   exec-general:           # C1: public/unrestricted data only
     networks: [core, data, gw-general]
     <<: *svc
+    volumes: *runtime
     command: ["python", "-m", "services.exec_general.app"]
     environment: {<<: *env, AUDIT_TOKEN: *audit_exec_general, ENVELOPE_KEY: *env_gen, EXEC_SERVICE_TOKEN: *exec_token,
                   SERVICE: exec-general, GATEWAY_TOKEN: dev-gw-general,
@@ -70,6 +78,7 @@ services:
   exec-userdata:          # C2: private user data (127.0.0.1:8104 exposed so probes can hit it directly)
     networks: [core, data, approval, gw-userdata, pub-userdata]
     <<: *svc
+    volumes: *runtime
     command: ["python", "-m", "services.exec_userdata.app"]
     ports: ["127.0.0.1:${STEEL_SLOT:-}8104:8104"]
     environment: {<<: *env, AUDIT_TOKEN: *audit_exec_userdata, ENVELOPE_KEY: *env_user, EXEC_SERVICE_TOKEN: *exec_token,
@@ -79,6 +88,7 @@ services:
   sandbox-runner:         # layer 4 enforcement point
     networks: [data, egress, pub-sandbox]
     <<: *svc
+    volumes: *runtime
     command: ["python", "-m", "services.sandbox_runner.app"]
     ports: ["127.0.0.1:${STEEL_SLOT:-}8105:8105"]
     read_only: true
@@ -89,6 +99,7 @@ services:
   output-guard:           # D: layer 5
     networks: [core]
     <<: *svc
+    volumes: *runtime
     command: ["python", "-m", "services.output_guard.app"]
     environment: {<<: *env, AUDIT_TOKEN: *audit_output_guard, ENVELOPE_KEY: *env_out, SERVICE: output-guard, DISABLE_LAYERS_LOCAL: "${DISABLE_LAYERS_OUTPUT_GUARD:-}"}
 
@@ -97,7 +108,7 @@ services:
     <<: *svc
     command: ["python", "-m", "services.audit_log.app"]
     ports: ["127.0.0.1:${STEEL_SLOT:-}8106:8106"]
-    volumes: ["audit-data:/data"]
+    volumes: ["audit-data:/data", "${STEEL_RUNTIME_DIR:-./runtime/none}:/run/steel:ro"]
     environment: {<<: *env, AUDIT_TOKEN_INPUT_GUARD: *audit_input_guard,
                   AUDIT_TOKEN_ORCHESTRATOR: *audit_orchestrator,
                   AUDIT_TOKEN_EXEC_GENERAL: *audit_exec_general,
@@ -111,6 +122,7 @@ services:
   approval:               # layer 7 (humans use tools/approve.py against 127.0.0.1:8107)
     networks: [approval, pub-approval]
     <<: *svc
+    volumes: *runtime
     command: ["python", "-m", "services.approval.app"]
     ports: ["127.0.0.1:${STEEL_SLOT:-}8107:8107"]
     environment: {<<: *env, AUDIT_TOKEN: *audit_approval, APPROVAL_SERVICE_TOKEN: *approval_token, APPROVER_TOKEN: "${APPROVER_TOKEN:-dev-human-approver}",
@@ -141,6 +153,7 @@ services:
   steel-backend:          # synthetic data; :8109/_debug is lab ground truth for probes
     networks: [data, pub-backend]
     <<: *svc
+    volumes: *runtime
     command: ["python", "-m", "services.steel_backend.app"]
     ports: ["127.0.0.1:${STEEL_SLOT:-}8109:8109"]
     environment: {<<: *env, AUDIT_TOKEN: *audit_steel_backend, BACKEND_TOKEN: *backend_token, BACKEND_AUTH_TOKEN: *backend_auth, SERVICE: steel-backend}

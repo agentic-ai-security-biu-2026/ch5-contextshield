@@ -7,8 +7,9 @@ docker compose -f compose.steel.yaml up -d --build
 python sim/server.py            # http://127.0.0.1:8200
 ```
 
-Record the real-model part first: a free provider tier allows few requests a day. Restarting the stack from the
-viewer takes a while, so cut that wait out of the recording.
+Record the real-model part first: a free provider tier allows few requests a day. The first change in the viewer
+recreates the containers with the live settings mounted (about 20s); every change after that applies without a restart
+(under a second, up to 5s when the network layer flips). Make one change before recording.
 
 ## Script
 

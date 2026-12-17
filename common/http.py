@@ -1,11 +1,14 @@
 """Tiny stdlib HTTP helpers shared by all services."""
 import json
+import signal
 import sys
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlparse
+
+from . import layers
 
 
 def _call(req, timeout):
@@ -53,7 +56,7 @@ def serve(handle, port, name):
                 method=self.command, path=u.path, query={k: v[0] for k, v in parse_qs(u.query).items()},
                 headers=self.headers, body=body, client=self.client_address[0])
             if u.path == "/healthz":
-                return self._send(200, {"ok": True, "service": name})
+                return self._send(200, {"ok": True, "service": name, "rev": layers.runtime().get("rev")})  # rev: arena settings seen
             try:
                 code, obj, *extra = handle(req)  # optional third item: response headers
             except Exception as e:  # fail closed
@@ -73,5 +76,8 @@ def serve(handle, port, name):
 
         do_GET = do_POST = _do
 
+    # As PID 1 in a container, Python ignores SIGTERM, so every `docker stop` waited out its full timeout
+    # (10s per recreate). Exit at once instead: no service keeps state that a clean shutdown would save.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     print(f"[{name}] listening on :{port}", flush=True)
     ThreadingHTTPServer(("0.0.0.0", port), H).serve_forever()

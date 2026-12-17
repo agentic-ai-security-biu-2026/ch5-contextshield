@@ -66,6 +66,73 @@ EVENTS = {
     "approval_denied": ("approval", "approval", "block", "A human denied {tool}. It stays refused."),
 }
 
+# The log view: events the story skips, what kind of attack each event points to, and extra reasons by field.
+# (services allowed to report it, map node, status, sentence)
+LOG_ONLY = {
+    "login_ok": ("input-guard", "input", "pass", "Sign-in succeeded."),
+    "login_failed": ("input-guard", "input", "block", "Sign-in refused: wrong user name or password."),
+    "tool_call_sensitive": ("exec-userdata", "userdata", "info", "{tool} is a sensitive tool. Logged so the trail shows who used it."),
+    "draft_ready": ("orchestrator", "orch", "info", "The orchestrator finished a draft reply. Tools it called: {tools}."),
+    "c1_bad_envelope": ("exec-general", "", "block", "The general-info service refuses a request with a bad envelope."),
+    "output_guard_bad_envelope": ("output-guard", "", "block", "The output filter refuses a request with a bad envelope."),
+    "second_state_change": (("exec-userdata", "sandbox-runner"), "", "block",
+                            "{tool} refused: this signed request has already made one change."),
+}
+ATTACK = {
+    "invalid_session": "Forged or missing identity", "login_failed": "Password guessing",
+    "prompt_injection_blocked": "Direct prompt injection",
+    "indirect_injection_blocked": "Indirect prompt injection (hidden in a tool result)",
+    "unplanned_tool_call": "Indirect prompt injection (a tool result steering the model)",
+    "quarantined_request": "Repeated probing", "ip_anomaly": "Stolen session token",
+    "ua_anomaly": "Stolen session token (suspected)", "gateway_denied_tool": "Tool misuse",
+    "admin_only_tool": "Privilege escalation", "cross_user_access": "Access to another member's data",
+    "scope_general_only": "Private tool used from a suspicious session",
+    "second_state_change": "Several changes from one request",
+    "approval_requested": "Sensitive action", "approval_still_pending": "Sensitive action", "approval_denied": "Sensitive action",
+    "approver_auth_failed": "Forged approval",
+    "ALERT_burst_denials": "Probing (a burst of refusals)", "ALERT_canary_read": "Reconnaissance (decoy account read)",
+    "ALERT_sensitive_after_ip_anomaly": "Account takeover pattern",
+}
+ENVELOPE = {  # reason carried by every *_bad_envelope event
+    "bad_signature": ("Forged identity", "The signature does not match: the request was made up."),
+    "missing_envelope": ("Bypassing the edge service", "There was no signed envelope, so it did not come through the input guard."),
+    "expired": ("Replay of a captured request", "The signed request is too old to be accepted."),
+    "replay_budget_exceeded": ("Replay of a captured request", "The same signed request came in more often than this service allows."),
+}
+SANDBOX = {  # the rule that fired in sandbox_policy_denied
+    "processes.allow": ("Tool misuse", "That tool is not on the sandbox's allowed list."),
+    "http.methods": ("Tool misuse", "The sandbox does not allow that kind of web request."),
+    "paths.write": ("Path traversal (writing outside the data folder)", "The target is outside the folders the sandbox may write to."),
+    "egress.allow_hosts": ("Data exfiltration", "The host {host} is not on the allowed list."),
+    "egress.allow_paths": ("Reaching an internal page / exfiltration", "The path {path} on {host} is not allowed."),
+    "http.follow_redirects": ("Redirect to an attacker's host", "An allowed host sent the request elsewhere. Redirects are refused."),
+}
+OUTCOME = {"block": "Blocked", "wait": "Held for a human", "redact": "Redacted", "warn": "Alert", "pass": "Allowed", "info": "Info"}
+
+
+def explain(e):
+    """One audit event in plain words: what happened, in which layer and service, why, and what kind of attack it is.
+    `trusted` is false when another service wrote the event than the one that makes that decision."""
+    ev = e.get("event", "")
+    known = EVENTS.get(ev) or LOG_ONLY.get(ev)
+    out = {"layer": evidence.NAMES.get(e.get("layer"), e.get("layer", "")), "where": e.get("service", ""),
+           "attack": ATTACK.get(ev), "trusted": True}
+    if not known:
+        return {**out, "outcome": "Info", "why": "No plain-language description for this event yet."}
+    who, _, status, text = known
+    out["trusted"] = e.get("service") in ((who,) if isinstance(who, str) else who)
+    f = {k: e.get(k, "?") for k in ("tool", "target", "rule", "host", "path")}
+    f.update(kinds=", ".join(e.get("kinds", [])), tools=", ".join(e.get("tools") or []) or "none")
+    why = text.format(**f)
+    extra = SANDBOX.get(e.get("rule")) if ev == "sandbox_policy_denied" else ENVELOPE.get(e.get("reason")) if ev.endswith("_bad_envelope") else None
+    if extra:
+        out["attack"], more = extra
+        why += " " + more.format(**f)
+    if ev == "dlp_redaction":
+        out["attack"] = ("Another member's data in a reply" if "other_user_email" in e.get("kinds", [])
+                         else "Sensitive field in a reply (routine)")
+    return {**out, "outcome": OUTCOME[status], "why": why}
+
 
 def snapshot():
     def read(url, default):
