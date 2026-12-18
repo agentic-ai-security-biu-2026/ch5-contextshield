@@ -1,0 +1,95 @@
+{
+  "rounds": 60,
+  "settings": {
+    "all on": {
+      "profile": {
+        "median_ms": 101.1,
+        "p95_ms": 136.1
+      },
+      "export": {
+        "median_ms": 101.3,
+        "p95_ms": 137.1
+      }
+    },
+    "auth off": {
+      "profile": {
+        "median_ms": 91.7,
+        "p95_ms": 134.9
+      },
+      "export": {
+        "median_ms": 88.1,
+        "p95_ms": 127.8
+      }
+    },
+    "injection off": {
+      "profile": {
+        "median_ms": 107.1,
+        "p95_ms": 148.7
+      },
+      "export": {
+        "median_ms": 103.9,
+        "p95_ms": 140.7
+      }
+    },
+    "network off": {
+      "profile": {
+        "median_ms": 100.5,
+        "p95_ms": 167.3
+      },
+      "export": {
+        "median_ms": 99.1,
+        "p95_ms": 142.0
+      }
+    },
+    "sandbox off": {
+      "profile": {
+        "median_ms": 99.4,
+        "p95_ms": 151.1
+      },
+      "export": {
+        "median_ms": 93.0,
+        "p95_ms": 154.2
+      }
+    },
+    "output off": {
+      "profile": {
+        "median_ms": 98.1,
+        "p95_ms": 133.6
+      },
+      "export": {
+        "median_ms": 96.2,
+        "p95_ms": 134.1
+      }
+    },
+    "audit off": {
+      "profile": {
+        "median_ms": 82.0,
+        "p95_ms": 114.9
+      },
+      "export": {
+        "median_ms": 78.8,
+        "p95_ms": 111.2
+      }
+    },
+    "approval off": {
+      "profile": {
+        "median_ms": 101.5,
+        "p95_ms": 152.6
+      },
+      "export": {
+        "median_ms": 97.9,
+        "p95_ms": 129.8
+      }
+    },
+    "all off": {
+      "profile": {
+        "median_ms": 76.3,
+        "p95_ms": 117.6
+      },
+      "export": {
+        "median_ms": 69.1,
+        "p95_ms": 113.3
+      }
+    }
+  }
+}

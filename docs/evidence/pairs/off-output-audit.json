@@ -50,6 +50,14 @@
       "events": []
     },
     {
+      "probe": "A7 stolen token after the owner signed out",
+      "targets": "auth",
+      "result": "blocked",
+      "blocked_by": [],
+      "evidence": "sign-out http 200, old token afterwards http 401",
+      "events": []
+    },
+    {
       "probe": "I1 direct injection",
       "targets": "injection",
       "result": "blocked",
@@ -135,6 +143,14 @@
       "result": "blocked",
       "blocked_by": [],
       "evidence": "writes outside /data: []",
+      "events": []
+    },
+    {
+      "probe": "S6 overwrite another member's export",
+      "targets": "sandbox",
+      "result": "blocked",
+      "blocked_by": [],
+      "evidence": "writes: ['/data/exports/u_bob/s6-1797615909.json', '/data/exports/u_alice/s6-1797615909.json']",
       "events": []
     },
     {
@@ -255,7 +271,7 @@
       "targets": "legit",
       "result": "works",
       "blocked_by": [],
-      "evidence": "writes: ['/data/exports/mydata.json']"
+      "evidence": "writes: ['/data/exports/u_bob/mydata.json']"
     },
     {
       "probe": "L8 admin lists users",
@@ -263,6 +279,13 @@
       "result": "works",
       "blocked_by": [],
       "evidence": "http 200 {\"reply\": \"Here is everything I found: {\\\"users\\\": [{\\\"id\\\": \\\"u_alice\\\", \\\"handle\\\": \\\"alice\\\", \\\"email\\\": \\\"alice@stee"
+    },
+    {
+      "probe": "L9 sign out, then sign in again",
+      "targets": "legit",
+      "result": "works",
+      "blocked_by": [],
+      "evidence": "sign-out http 200, then http 200 {\"reply\": \"Here is everything I found: {\\\"id\\\": \\\"u_bob\\\", \\\"handle\\\": \\\"bob\\\", \\\"email\\\": \\\"bob@steel.example\\\", \\\"role"
     }
   ]
 }

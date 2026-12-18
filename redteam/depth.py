@@ -61,7 +61,9 @@ def main():
     for name, off in configurations():
         path = EVIDENCE / f"{name}.json"
         if path.exists():
-            runs.append((off, json.loads(path.read_text(encoding="utf-8"))["rows"]))
+            rows = json.loads(path.read_text(encoding="utf-8"))["rows"]
+            runs.append((off, rows))
+            missing += [f"{name} {r['probe']} (inconclusive)" for r in rows if r["result"] == "inconclusive"]
         else:
             missing.append(name)
     if missing:                                             # a partial set would overstate the depth

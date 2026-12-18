@@ -259,9 +259,9 @@ def attack(pid):
     name, _, fn = PROBES[pid]
     with LOCK:
         before = story.snapshot()
-        leaked, evidence = fn()
+        result, evidence = P.judge(fn)
         after = story.snapshot()
-    result = story.build_probe(pid, name, leaked, evidence, before, after, stack_state())
+    result = story.build_probe(pid, name, result, evidence, before, after, stack_state())
     save({"kind": "attack", "id": pid, "verdict": result["verdict"]})
     return result
 

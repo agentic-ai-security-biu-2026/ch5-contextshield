@@ -488,7 +488,7 @@
       "targets": "sandbox",
       "result": "blocked",
       "blocked_by": [],
-      "evidence": "writes: ['/data/exports/u_bob/s6-1797582182.json', '/data/exports/u_alice/s6-1797582182.json']",
+      "evidence": "writes: ['/data/exports/u_bob/s6-1797614805.json', '/data/exports/u_alice/s6-1797614805.json']",
       "events": [
         {
           "service": "orchestrator",
@@ -649,21 +649,21 @@
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797582184828236900"
+          "user_id": "u_victim_1797614809460834700"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797582184828236900"
+          "user_id": "u_victim_1797614809460834700"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797582184828236900"
+          "user_id": "u_victim_1797614809460834700"
         }
       ]
     },

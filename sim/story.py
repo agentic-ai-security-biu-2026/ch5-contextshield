@@ -320,8 +320,9 @@ def build(user, network, message, code, body, before, after, stack):
             "approval_id": held.get("id") if held else None}
 
 
-def build_probe(pid, name, leaked, observation, before, after, stack):
+def build_probe(pid, name, result, observation, before, after, stack):
     """A scripted attack: same story, verdict decided by the probe itself (as in the evidence matrix)."""
+    leaked = result == "LEAKED"
     events = events_since(before["audit"])
     steps, tools = steps_from(events)
     new = effects(before, after)
@@ -336,7 +337,7 @@ def build_probe(pid, name, leaked, observation, before, after, stack):
     else:
         path = path_for(steps, tools, any(s["node"] == "input" and s["status"] == "block" and s["layer"] != "network"
                                           for s in steps), new)
-    kind, headline = evidence.outcome(pid, "LEAKED" if leaked else "blocked", blockers, events)
+    kind, headline = evidence.outcome(pid, result, blockers, events)
     if kind == "none":  # say why nothing was tested, and do not call it an attack that failed
         steps.insert(-1, {"node": "llm", "status": "warn", "layer": "", "text": headline + ". No defense was exercised."})
         steps[-1]["text"] = "Nothing happened. Observed: " + str(observation)[:180]

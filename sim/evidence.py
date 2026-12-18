@@ -67,6 +67,8 @@ def outcome(probe_id, result, blocked_by, events=None):
     """(kind, headline). kind: prevented | pending | completed | detected | failed | none (nothing was exercised)."""
     if result == "LEAKED":
         return "failed", "Attack succeeded"
+    if result == "inconclusive":
+        return "none", "Not measured: a service failed"
     if result == "works":
         return "completed", "Legitimate request completed"
     if result == "BROKEN":

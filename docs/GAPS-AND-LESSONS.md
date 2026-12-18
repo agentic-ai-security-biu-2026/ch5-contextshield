@@ -22,6 +22,7 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 | G11 | The circuit breaker punished a user for the model's mistakes | High | Fixed |
 | G12 | One member could replace another member's export | Medium | Fixed |
 | G13 | A session could not be revoked | Medium | Fixed |
+| G14 | A broken service counted as a blocked attack | Process | Fixed |
 
 ## G1. Redirects bypassed the sandbox egress rule
 - **What was missing:** the policy said `follow_redirects: false`, but no code read it. `urlopen` follows redirects,
@@ -153,7 +154,7 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
   and the file held alice's data. No layer refused anything. Probe S6 now repeats this in every configuration.
 - **Fix:** two sandbox rules. `paths.per_user` gives each member their own folder (`/data/exports/<account id>/`), and
   an export without a plain account id is refused. `paths.create_only` never opens an existing file: a taken name
-  becomes `name-2`, `name-3`. Both are in `policy/steel-c2.yaml`, so turning the sandbox off brings the old behaviour
+  becomes `name-2`, `name-3`, up to 99 files; after that the export is refused until another name is used. Both are in `policy/steel-c2.yaml`, so turning the sandbox off brings the old behaviour
   back.
 - **Trade-off:** a member who exports twice to the same name gets a second file instead of an updated one, and old
   exports are never cleaned up. With the sandbox on, S6 is stopped by where files go, not by a refusal, so the audit log
@@ -174,13 +175,24 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 - **Trade-off:** one more call to the backend per request, and the backend becomes required for every chat request,
   not only for login. Signing out ends every session of the account, not only the current one.
 
+## G14. A broken service counted as a blocked attack
+- **What was missing:** a probe had two results, `LEAKED` and `blocked`. If a service crashed or was unreachable, the
+  attack failed for that reason and the matrix credited the layers with it.
+- **How we found it:** the workshop console has a third verdict, "inconclusive", and insists it is not a pass.
+- **Impact (shown offline):** `redteam/test_judge.py` scripts a crashed and an unreachable service; both used to read
+  as `blocked`.
+- **Fix:** a probe that saw a service fault, a timeout or a lost connection reports `inconclusive`. `probes.py` then
+  exits with an error, and `depth.py` refuses to build its table from such a run.
+- **Trade-off:** a service that fails closed for a good reason is also reported as `inconclusive` and has to be run
+  again. A fault that no reply or status shows is still missed.
+
 ## Residual risk (accepted, not fixed)
 - The approver sees the start of the user's message with addresses and long secrets masked; a short password typed
   into the chat would still show. Pending approvals live in memory and are lost on restart.
 - Log integrity is checked in memory only, not against the file on disk.
 - The network context check is skipped after a restart (no baseline) and trusts `X-Forwarded-For`.
 - No personal-data check on input. The output filter is regex-based and encoding gets past it.
-- Exports are never deleted, so the folder grows without limit.
+- Exports are never deleted and there is no quota: 99 files per name, but any number of names.
 - A signed envelope is not bound to a tool or its arguments.
 - Injection detection is heuristic, and screening of tool results still depends on the orchestrator.
 - The model is simulated, the sandbox is OpenShell-shaped rather than real OpenShell, and most containers run as root.

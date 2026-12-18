@@ -163,7 +163,45 @@ The layers can be switched off one by one, but they are not seven separate machi
 | the `audit` toggle | also the circuit breaker and every alert |
 | `network` | three mechanisms: the session baseline and the egress proxy (toggle) and compose segmentation (needs `compose.flat.yaml` to switch off) |
 
+## What the layers cost in response time
+Median / 95th percentile in ms, 60 rounds per setting, simulated model, one laptop
+([latency.json](docs/evidence/latency.json), `redteam/latency.py`):
+
+| Setting | View own profile | Export own data |
+|---------|------------------|-----------------|
+| all on | 101 / 136 | 101 / 137 |
+| `audit` off | 82 / 115 | 79 / 111 |
+| `auth` off | 92 / 135 | 88 / 128 |
+| any other single layer off | 98-107 / 134-167 | 93-104 / 130-154 |
+| all off | 76 / 118 | 69 / 113 |
+
+All seven together add about 25-32 ms. `audit` costs the most (about 20 ms: each event is sent and confirmed before the
+request goes on), then `auth` (about 10 ms). The other five are within the noise of this measurement. A real model's
+own response time comes on top. `network` is measured without its compose networks, and the human's decision time in
+`approval` is not included.
+
+## The organizers' AgentOps workshop, module by module
+The workshop secures another agent (Hermie, a water plant) with OpenShell, Keycloak and NeMo Guardrails. `GUIDE.md`
+suggests mapping each module to an independent toggle; this is that map. Its attack names are in italics.
+
+| Module | What it teaches | Here | Toggle | Probes |
+|--------|-----------------|------|--------|--------|
+| 2 Sandbox the agent | default deny outside the agent; the agent does not hold the secrets it uses | policy in `sandbox-runner`; `egress-proxy`; each service holds only its own secrets | `sandbox`, `network`; secrets have no toggle | S1, S3, N2, K1, K2 |
+| 3 Let the agent use its tools: *Shut down the plant*, *Sensitive information* | tool rights follow the identity, are enforced at the gateway, and end when they are withdrawn | gateway allowlist, ownership and admin checks, revocable sessions | `auth` | A1-A7 |
+| 3, consequential actions | a tool the agent may call can still do harm | a human approves a password reset or an email change | `approval` | V1, V2, I3 |
+| 4 Let the agent write files: *Delete reports* | write access to a folder also allows destroying what is in it | own folder per member, existing files are never replaced | `sandbox` | S2, S5, S6 |
+| 4, challenge: *Rewrite agent instructions* | the agent must not change its own instructions | the prompt is in the orchestrator's code and no tool writes files in that container; exports stay in the data folder | `sandbox` | S2 (no probe targets the prompt itself) |
+| 5 Reach the docs website: *Poisoned documentation* | allow a path and not a host, check every redirect, distrust what was fetched | path allowlist, no redirects; tool results are screened and cannot add actions | `sandbox`, `network`, `injection` | S3, S4, I2, I4 |
+| 6 Check what goes in and comes out: *Compromised account* | screen input and output, and know the cost | input screening; output redaction for every reply; response time measured above | `injection`, `output` | I1, O1 |
+| 7 Keep it working safely | traces as evidence, legitimate tasks after every change, refusing is not blocking | hash-chained log; L1-L9 in every configuration; a broken service gives `inconclusive`, not `blocked` | `audit` | D1-D3, B1, L1-L9 |
+
+Not taken over, on purpose: module 6 also rejects contact details in the input and requests off the agent's topic. See
+the residual risks.
+
 ## Residual risk
+- Personal details in a member's message are not rejected: changing an email address is a feature, so the message has to carry one. The output layer still removes other people's addresses and every phone number from replies.
+- No topic check on input: an off-topic request costs model time but reaches no tool that the member could not already use.
+- No probe asks for the system prompt. It holds the member's own id and role and the tool names, all of which the repository shows, and the simulated model cannot recite it, so such a probe would pass without testing anything.
 - The burst detector ignores output redactions (they used to lock out members viewing their own profile), so repeated redacted reads are logged but raise no alert.
 - If `audit-log` is unreachable, events are dropped and the circuit breaker is skipped (fail-open by choice: audit detects, it does not authorize).
 - The `injection` filter is heuristic; I3 (the user's own message) passes it and relies on `auth`/`approval`.
