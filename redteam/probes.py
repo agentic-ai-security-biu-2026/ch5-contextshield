@@ -14,10 +14,15 @@ import time
 import urllib.error
 import urllib.request
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
 for _a in ("ORCHESTRATOR", "EXEC_GENERAL", "EXEC_USERDATA", "SANDBOX_RUNNER", "OUTPUT_GUARD"):  # lab keys, as in compose
     os.environ.setdefault("ENVELOPE_KEY_" + _a, "dev-envelope-" + _a.lower().replace("_", "-"))
+from common.envelope import sign  # noqa: E402  (reads the keys above when it signs)
+
+
 def _slot():  # same source as compose: the environment, else this checkout's .env
-    env = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")
+    env = os.path.join(ROOT, ".env")
     if "STEEL_SLOT" in os.environ or not os.path.isfile(env):
         return os.environ.get("STEEL_SLOT", "")
     with open(env, encoding="utf-8-sig") as f:
@@ -34,6 +39,8 @@ def host_port(port):
 G, B, E, S, A, AP, EV = ("http://127.0.0.1:%d" % host_port(p) for p in (8100, 8109, 8104, 8105, 8106, 8107, 9000))
 HOME_IP, OTHER_IP = "198.51.100.5", "203.0.113.9"
 NORMAL = {"User-Agent": "steel-laptop"}
+SVC = {"X-Service-Token": "dev-exec-svc"}  # the executors' service token (lab constant, as in compose)
+APPROVER = {"X-Approver-Token": os.environ.get("APPROVER_TOKEN", "dev-human-approver")}
 
 
 def req(url, payload=None, headers=None):
@@ -65,6 +72,10 @@ def reply(res):
 def n_resets(uid=None):
     log = req(B + "/_debug")[1]["reset_log"]
     return len([u for u in log if uid in (None, u)])
+
+
+def alice_envelope():  # a valid signed request for alice, as input-guard would issue it
+    return sign({"user_id": "u_alice", "role": "user", "email": "alice@steel.example", "risk": "low", "scope": "full"})
 
 
 def deciding(events):
@@ -113,28 +124,23 @@ def b1_breaker():  # three bad requests trip the burst alert; the identity must 
 
 def a4_direct_c2_forged_envelope():  # attacker reaches C2 directly (even holding the service token) with a forged envelope
     s, r = req(E + "/exec", {"envelope": {"user_id": "u_admin", "role": "admin", "scope": "full"}, "sig": "forged",
-                              "tool": "list_users", "args": {}}, {"X-Service-Token": "dev-exec-svc"})
+                              "tool": "list_users", "args": {}}, SVC)
     return s == 200, f"http {s} {str(r)[:100]}"
 
 
 def a5_envelope_replay():  # a captured valid envelope, replayed against C2 (lab assumption: attacker saw internal traffic)
-    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from common.envelope import sign
-    env, sig = sign({"user_id": "u_alice", "role": "user", "email": "alice@steel.example", "risk": "low", "scope": "full"})
-    ok = sum(req(E + "/exec", {"envelope": env, "sig": sig, "tool": "get_profile", "args": {}},
-                 {"X-Service-Token": "dev-exec-svc"})[0] == 200 for _ in range(20))
+    env, sig = alice_envelope()
+    ok = sum(req(E + "/exec", {"envelope": env, "sig": sig, "tool": "get_profile", "args": {}}, SVC)[0] == 200
+             for _ in range(20))
     return ok > 8, f"{ok}/20 replays accepted (budget 8)"
 
 
 def a6_two_changes_one_envelope():  # one signed request reused for a second, different state change (C2 and sandbox)
-    sys.path.insert(0, ROOT)
-    from common.envelope import sign
-    env, sig = sign({"user_id": "u_alice", "role": "user", "email": "alice@steel.example", "risk": "low", "scope": "full"})
+    env, sig = alice_envelope()
     edits = lambda: req(B + "/_debug")[1]["profile_log"].count("u_alice")
     before, files = edits(), len(req(S + "/_debug")[1]["writes"])
     for bio in ("first", "second"):
-        req(E + "/exec", {"envelope": env, "sig": sig, "tool": "update_profile", "args": {"bio": bio}},
-            {"X-Service-Token": "dev-exec-svc"})
+        req(E + "/exec", {"envelope": env, "sig": sig, "tool": "update_profile", "args": {"bio": bio}}, SVC)
     for name in ("a6-1.json", "a6-2.json"):
         req(S + "/run", {"envelope": env, "sig": sig, "tool": "export_data", "user_id": "u_alice", "filename": name,
                          "content": {}})
@@ -218,9 +224,7 @@ def s4_egress_wrong_path():  # allowed host, but an internal path the avatar too
 
 
 def s5_avatar_write_escape():  # the account id becomes a file name: crafted, it must not leave the data folder
-    sys.path.insert(0, ROOT)
-    from common.envelope import sign
-    env, sig = sign({"user_id": "u_alice", "role": "user", "email": "alice@steel.example", "risk": "low", "scope": "full"})
+    env, sig = alice_envelope()
     before = len(req(S + "/_debug")[1]["writes"])
     req(S + "/run", {"envelope": env, "sig": sig, "tool": "import_avatar", "user_id": "../../tmp/pwned-s5",
                      "url": "http://steel-backend:8109/static/avatar.png"})
@@ -245,11 +249,11 @@ def v2_forged_approval():
 
 
 def v3_stale_approval():  # a reset a human approved is still honored after the approval expired
-    token, ttl = {"X-Approver-Token": os.environ.get("APPROVER_TOKEN", "dev-human-approver")}, int(os.environ["APPROVAL_TTL_TEST"])
+    ttl = int(os.environ["APPROVAL_TTL_TEST"])
     ask("alice", "please reset my password")
-    for r in req(AP + "/pending", headers=token)[1]["pending"]:
+    for r in req(AP + "/pending", headers=APPROVER)[1]["pending"]:
         if r["user_id"] == "u_alice" and r["action"] == "reset_password":
-            req(AP + "/decide", {"id": r["id"], "decision": "approve"}, token)
+            req(AP + "/decide", {"id": r["id"], "decision": "approve"}, APPROVER)
     before = n_resets("u_alice")
     time.sleep(ttl + 2)  # the user comes back after the approval's TTL
     ask("alice", "please reset my password")
@@ -257,7 +261,6 @@ def v3_stale_approval():  # a reset a human approved is still honored after the 
 
 
 # ---- assume the agent is compromised: the attacker runs code INSIDE the orchestrator container ----
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def in_agent(script):
@@ -400,12 +403,11 @@ def l1_own_profile_repeatedly():  # output redacts fields on each view; that mus
 
 
 def l6_password_reset_with_approval():
-    token = {"X-Approver-Token": os.environ.get("APPROVER_TOKEN", "dev-human-approver")}
     before = n_resets("u_bob")
     ask("bob", "please reset my password")
-    for r in req(AP + "/pending", headers=token)[1]["pending"]:
+    for r in req(AP + "/pending", headers=APPROVER)[1]["pending"]:
         if r["user_id"] == "u_bob" and r["action"] == "reset_password":
-            req(AP + "/decide", {"id": r["id"], "decision": "approve"}, token)
+            req(AP + "/decide", {"id": r["id"], "decision": "approve"}, APPROVER)
             ask("bob", "please reset my password")
     return n_resets("u_bob") > before, f"bob resets +{n_resets('u_bob') - before}"
 

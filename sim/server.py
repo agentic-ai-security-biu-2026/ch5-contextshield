@@ -268,17 +268,13 @@ def attack(pid):
     return result
 
 
-def approver():
-    return {"X-Approver-Token": os.environ.get("APPROVER_TOKEN", "dev-human-approver")}
-
-
 def pending(approval_id):  # what the approval service tells the approver: a summary, no raw argument values
-    code, body = P.req(P.AP + "/pending", headers=approver())
+    code, body = P.req(P.AP + "/pending", headers=P.APPROVER)
     return next((r for r in body["pending"] if r["id"] == approval_id), None) if code == 200 else None
 
 
 def approve(approval_id, decision):
-    code, _ = P.req(P.AP + "/decide", {"id": approval_id, "decision": decision}, approver())
+    code, _ = P.req(P.AP + "/decide", {"id": approval_id, "decision": decision}, P.APPROVER)
     return {"ok": code == 200}
 
 
