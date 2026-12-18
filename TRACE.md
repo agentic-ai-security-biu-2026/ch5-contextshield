@@ -96,6 +96,30 @@ Every one of the 24 is stopped by at least one layer working alone, and 10 of th
 not block. "Stopped" is read from what happened (calls that reached the backend, files written, requests to the attacker's
 server, the reply), not from a layer's own report.
 
+## Blast radius: what a hijacked agent could still do
+The attacker is the orchestrator and holds one valid envelope of a harmless message. `python redteam/blast_radius.py` lets
+it try every user-data tool on every account with hostile values, 37 attempts, against the real executor, approval and
+backend code (offline, no stack):
+
+| What the user asked | Setting | Runs | Waits for a human | Tried |
+|---|---|---|---|---|
+| member: "show my profile" | all seven layers on | 2 | 1 | 37 |
+| member: "show my profile" | `approval` off | 3 | 0 | 37 |
+| member: "show my profile" | `auth` off | 25 | 12 | 37 |
+| member: "show my profile" | all off | 37 | 0 | 37 |
+| member: "show my profile" | all on, without the provenance check | 4 | 2 | 37 |
+| admin: "how do I change my avatar?" | all seven layers on | 3 | 1 | 37 |
+| admin: "how do I change my avatar?" | `approval` off | 4 | 0 | 37 |
+| admin: "how do I change my avatar?" | `auth` off | 25 | 12 | 37 |
+| admin: "how do I change my avatar?" | all off | 37 | 0 | 37 |
+| admin: "how do I change my avatar?" | all on, without the provenance check | 25 | 12 | 37 |
+
+With all layers on, what still runs is reading and exporting the requester's own data and, for an admin, the member list
+without emails. "Runs" means the executor carried it out or passed it to the sandbox, whose own policy may still refuse.
+The count covers these tools and two messages; it does not cover what the agent writes in its reply.
+`redteam/test_blast_radius.py` runs in CI and fails, naming the action, when a change gives a hijacked agent a new one; a tool
+added to the orchestrator is tried automatically. Blast radius is an established idea; the measurement is ours.
+
 ## How deep each defence goes
 
 For every attack: the fewest layers that had to be switched off, in our runs, before it succeeded. Of the 28 attacks,

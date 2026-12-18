@@ -45,6 +45,7 @@ docker compose -f compose.steel.yaml up -d --build          # all layers on; no 
 python redteam/probes.py --label mine                       # 28 attacks, detection and legitimate-use checks
 python sim/server.py                                        # live viewer: http://127.0.0.1:8200
 python -m unittest discover -s redteam -p "test_*.py"       # offline tests, no stack needed
+python redteam/blast_radius.py                              # what a hijacked agent could still do, no stack needed
 ```
 
 Switch a layer off and check that another still holds:

@@ -24,7 +24,7 @@ def run(path, body, backend_up=True, disabled=""):
     """One request to the real input guard, wired to the real backend. Orchestrator and filter are stubbed."""
     def post(url, payload, *a, **kw):
         if "/auth" in url:
-            return call(backend, url.split("8109", 1)[1], payload, "ba") if backend_up else (502, {})
+            return call(backend, url.split("8109", 1)[1], payload, backend.AUTH_TOKEN) if backend_up else (502, {})
         return 200, {"reply": "ok", "text": "ok"}
 
     with mock.patch.dict(os.environ, {"DISABLE_LAYERS": disabled}), mock.patch.object(guard, "post", post), \
@@ -54,7 +54,7 @@ class Revocation(unittest.TestCase):
     def test_password_reset_and_email_change_end_old_sessions(self):
         for action in ("reset", "email"):
             old = login()
-            call(backend, f"/users/u_alice/{action}", {"email": "alice@steel.example"}, "b")
+            call(backend, f"/users/u_alice/{action}", {"email": "alice@steel.example"}, backend.TOKEN)
             self.assertEqual(chat(old), 401, action)
 
     def test_no_answer_from_the_backend_is_a_refusal(self):
