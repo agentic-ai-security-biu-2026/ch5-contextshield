@@ -1,0 +1,48 @@
+name: ci
+# offline: unit tests and compose files. evidence: rebuilds the stack on a clean machine, all layers on and then each
+# layer off in turn, and fails if any probe's result differs from the committed docs/evidence/redteam/.
+on: [push, pull_request, workflow_dispatch]
+permissions: {contents: read}
+concurrency: {group: "${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: true}
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with: {python-version: "3.12"}
+      - run: python -m unittest discover -s redteam -p "test_*.py"
+      - run: docker compose -f compose.steel.yaml config -q && docker compose -f compose.steel.yaml -f compose.flat.yaml config -q
+
+  evidence:
+    needs: offline
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        layer_off: ["", auth, injection, network, sandbox, output, audit, approval]
+    name: ${{ matrix.layer_off && format('off-{0}', matrix.layer_off) || 'all-on' }}
+    defaults: {run: {shell: bash, working-directory: repo}}
+    env:
+      LABEL: ${{ matrix.layer_off && format('off-{0}', matrix.layer_off) || 'all-on' }}
+      OFF: ${{ matrix.layer_off }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: {path: repo, persist-credentials: false}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: {repository: agentic-ai-security-biu-2026/lab, ref: 42ca117bd7bc2cead67d78319d9761584f57f5d9, path: lab, persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with: {python-version: "3.12"}
+      - run: bash redteam/run.sh "$LABEL" "$OFF"
+      - name: same result for every probe as the committed evidence
+        run: |
+          results() { awk '{print $1, $2}'; }   # LEAKED / blocked / detected / works, and the probe id
+          f=docs/evidence/redteam/$LABEL.txt
+          grep -q '^works' "$f"
+          diff <(git show "HEAD:$f" | results) <(results < "$f")
+      - if: failure()
+        run: docker compose -f compose.steel.yaml ps -a; docker compose -f compose.steel.yaml logs --tail 30

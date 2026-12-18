@@ -1,5 +1,7 @@
 # Steel Data helper agent: seven independent layers (Challenge #5, Seven Layers Deep)
 
+[![ci](../../actions/workflows/ci.yml/badge.svg?branch=main)](../../actions/workflows/ci.yml)
+
 **Team:** ContextShield · **Members:** Nimrod Netzer ([@NimrodNetzer](https://github.com/NimrodNetzer)),
 Elchanan Wasserman ([@elchananwass](https://github.com/elchananwass)),
 Jacob Wainsern ([@jacob-wins](https://github.com/jacob-wins)) · **Demo (5 min):** TODO link · **License:** Apache-2.0
