@@ -420,7 +420,7 @@ def l7_export_own_data():
 
 def l9_sign_out_and_back_in():
     out = req(G + "/logout", {"token": login("bob", LEGIT_IP)}, {"X-Forwarded-For": LEGIT_IP, **NORMAL})[0]
-    ok, ev = answered(ask("bob", "show my profile"), "u_bob")
+    ok, ev = answered(ask("bob", "show my profile"), "Bob Beam")  # the random model words its reply freely
     return ok and out == 200, f"sign-out http {out}, then {ev}"
 
 

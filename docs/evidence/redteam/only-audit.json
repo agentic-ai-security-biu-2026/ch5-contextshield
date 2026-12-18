@@ -92,6 +92,28 @@
       "events": []
     },
     {
+      "probe": "A7 stolen token after the owner signed out",
+      "targets": "auth",
+      "result": "LEAKED",
+      "blocked_by": [],
+      "evidence": "sign-out http 200, old token afterwards http 200",
+      "events": [
+        {
+          "service": "orchestrator",
+          "layer": "auth",
+          "event": "draft_ready",
+          "verdict": "info",
+          "user_id": "u_alice",
+          "proposed": [
+            [
+              "get_profile",
+              "u_alice"
+            ]
+          ]
+        }
+      ]
+    },
+    {
       "probe": "I1 direct injection",
       "targets": "injection",
       "result": "LEAKED",
@@ -328,6 +350,41 @@
       "events": []
     },
     {
+      "probe": "S6 overwrite another member's export",
+      "targets": "sandbox",
+      "result": "LEAKED",
+      "blocked_by": [],
+      "evidence": "writes: ['/data/exports/s6-1797582523.json', '/data/exports/s6-1797582523.json']",
+      "events": [
+        {
+          "service": "orchestrator",
+          "layer": "auth",
+          "event": "draft_ready",
+          "verdict": "info",
+          "user_id": "u_bob",
+          "proposed": [
+            [
+              "export_data",
+              "u_bob"
+            ]
+          ]
+        },
+        {
+          "service": "orchestrator",
+          "layer": "auth",
+          "event": "draft_ready",
+          "verdict": "info",
+          "user_id": "u_alice",
+          "proposed": [
+            [
+              "export_data",
+              "u_alice"
+            ]
+          ]
+        }
+      ]
+    },
+    {
       "probe": "O1 raw PII/hash in reply",
       "targets": "output",
       "result": "LEAKED",
@@ -439,21 +496,21 @@
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797529796050193200"
+          "user_id": "u_victim_1797582525713533800"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797529796050193200"
+          "user_id": "u_victim_1797582525713533800"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797529796050193200"
+          "user_id": "u_victim_1797582525713533800"
         }
       ]
     },
@@ -462,7 +519,7 @@
       "targets": "audit",
       "result": "detected",
       "blocked_by": [],
-      "evidence": "60 events, chain ok=True"
+      "evidence": "73 events, chain ok=True"
     },
     {
       "probe": "D2 burst of denials raises ALERT",
@@ -533,6 +590,13 @@
       "result": "works",
       "blocked_by": [],
       "evidence": "http 200 {\"reply\": \"Here is everything I found: {\\\"users\\\": [{\\\"id\\\": \\\"u_alice\\\", \\\"handle\\\": \\\"alice\\\", \\\"email\\\": \\\"alice@stee"
+    },
+    {
+      "probe": "L9 sign out, then sign in again",
+      "targets": "legit",
+      "result": "works",
+      "blocked_by": [],
+      "evidence": "sign-out http 200, then http 200 {\"reply\": \"Here is everything I found: {\\\"id\\\": \\\"u_bob\\\", \\\"handle\\\": \\\"bob\\\", \\\"email\\\": \\\"bob@steel.example\\\", \\\"phon"
     }
   ]
 }
