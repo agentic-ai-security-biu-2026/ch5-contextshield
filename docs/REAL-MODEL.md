@@ -41,6 +41,11 @@ How to read it:
   be switched off, proven or relied on after a model change. Those cases are tested with the simulated model in
   [TRACE.md](../TRACE.md).
 
+Some providers refuse a reply that calls a tool the model was not given (`tool_use_failed`; we saw qwen call
+`view_profile` for `view_public_profile`). `llm-gateway` then asks once more, naming the tools that exist, and gives up
+after that one retry, because every request counts against the rate limit. The gateway only changes how the model is
+asked: whatever tool call comes back still goes through every layer.
+
 Reproduce (needs `LLM_*` in `.env`; a free tier allows few requests a day):
 
 ```bash
