@@ -22,6 +22,12 @@ class Depth(unittest.TestCase):
                   {"probe": "L1 own profile", "targets": "legit", "result": "works"}]
         self.assertEqual(depth.depths([({"audit"}, checks)]), {})
 
+    def test_alone_counts_only_attacks_that_work_undefended(self):
+        everything = set(depth.LAYERS)
+        runs = [(everything, rows(x="LEAKED", y="LEAKED", z="blocked"))]
+        runs += [(everything - {x}, rows(x="blocked" if x == "auth" else "LEAKED", y="LEAKED", z="blocked")) for x in depth.LAYERS]
+        self.assertEqual({k: v for k, v in depth.alone(runs).items() if v}, {"auth": ["x"]})
+
     def test_all_configurations_are_listed(self):
         self.assertEqual(len(list(depth.configurations())), 1 + 7 + 7 + 21)
 

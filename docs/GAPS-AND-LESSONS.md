@@ -23,6 +23,9 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 | G12 | One member could replace another member's export | Medium | Fixed |
 | G13 | A session could not be revoked | Medium | Fixed |
 | G14 | A broken service counted as a blocked attack | Process | Fixed |
+| G15 | A signed request could be used for something the member never asked for | High | Fixed, with a residual |
+| G16 | Tool answers gave the model other members' email addresses | Medium | Fixed |
+| G17 | `/scan` could frame a member, and `/login` ignored the quarantine | Medium | Fixed |
 
 ## G1. Redirects bypassed the sandbox egress rule
 - **What was missing:** the policy said `follow_redirects: false`, but no code read it. `urlopen` follows redirects,
@@ -186,6 +189,48 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 - **Trade-off:** a service that fails closed for a good reason is also reported as `inconclusive` and has to be run
   again. A fault that no reply or status shows is still missed.
 
+## G15. A signed request could be used for something the member never asked for
+- **What was missing:** the envelope proved who was asking and what they wrote, but no executor compared the tool's
+  arguments with that message. Signing what the model proposes would not help: the model is what may be fooled.
+- **How we found it:** reading the envelope against CaMeL (arXiv 2503.18813), which separates what the user asked for
+  from what untrusted data says, and asking what a hijacked orchestrator can do with one valid envelope.
+- **Impact (shown offline, every layer on):** an envelope for "show my profile" rewrote alice's bio; an admin's
+  envelope for "how do I change my avatar?" rewrote bob's and read the decoy account.
+- **Fix:** the user-data executor accepts a new email, bio or avatar URL only if it appears in the member's own signed
+  message, and another account only if the message names it. This is a small, deterministic form of argument
+  provenance, an idea from published work (CaMeL; PACT, arXiv 2605.11039), not ours. Probe A8 repeats the attack. I4,
+  which only `injection` stopped, is now refused by `auth` as well.
+- **Trade-off:** text the model writes itself ("write me a catchy bio") is refused. The whole message is now signed,
+  not its first 300 characters.
+- **Still true:** a hostile document pasted into the member's own message counts as the member's words, so a new email
+  inside it is held only by `approval`. Nor does naming a value mean asking for it: after "what does pwned mean?" a
+  hijacked agent may still set the bio to "pwned". Telling the two apart needs an understanding of language that a
+  small fixed rule does not have, and a keyword list would refuse ordinary wording. Actions without such a value
+  (export to the member's own folder, a password reset, reading the member list) are not compared with the message.
+- **What the fix taught us:** its first version accepted part of a value (`alice@corp.co` when the member wrote
+  `alice@corp.co.uk`) and refused an admin who wrote `u_bob` instead of `bob`. All 41 runs passed with both mistakes
+  in it; a second review found them.
+
+## G16. Tool answers gave the model other members' email addresses
+- **What was missing:** when an admin listed members or opened a profile, the model received the addresses, and the
+  output filter then removed all but the admin's own from the reply. With a real model the addresses had already left
+  the machine.
+- **How we found it:** following each tool's answer to the model, not only to the user.
+- **Fix:** with `auth` on, the executor leaves out every email but the requester's own.
+- **Trade-off:** none for the reply, which never showed them.
+
+## G17. `/scan` could frame a member, and `/login` ignored the quarantine
+- **What was missing:** `/scan` takes no credential and logged the name it was given as `user_id`, in the input
+  guard's own name, so three calls raised a burst alert against anyone (K4 only tried the audit log directly).
+  Failed logins quarantined the address, but only `/chat` checked the quarantine.
+- **How we found it:** asking which trusted service the orchestrator can get to write for it, and who reads the
+  quarantine.
+- **Impact (shown offline):** a burst alert against a member who did nothing; the right password accepted after six
+  wrong ones from a quarantined address.
+- **Fix:** the name is logged as `claimed_user`, as in G8, and `/login` refuses a quarantined address before checking
+  the password (`redteam/test_provenance.py`).
+- **Trade-off:** one more call per login, and a shared address can be kept out of login for `BREAKER_SECONDS`.
+
 ## Residual risk (accepted, not fixed)
 - The approver sees the start of the user's message with addresses and long secrets masked; a short password typed
   into the chat would still show. Pending approvals live in memory and are lost on restart.
@@ -193,7 +238,7 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 - The network context check is skipped after a restart (no baseline) and trusts `X-Forwarded-For`.
 - No personal-data check on input. The output filter is regex-based and encoding gets past it.
 - Exports are never deleted and there is no quota: 99 files per name, but any number of names.
-- A signed envelope is not bound to a tool or its arguments.
+- A signed envelope is bound to the values in the member's message (G15), not to one tool.
 - Injection detection is heuristic, and screening of tool results still depends on the orchestrator.
 - The model is simulated, the sandbox is OpenShell-shaped rather than real OpenShell, and most containers run as root.
 - Layers 1 to 3 run in one process.

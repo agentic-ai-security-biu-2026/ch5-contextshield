@@ -4,6 +4,8 @@
     bash redteam/run.sh pairs      # every two layers off
     python redteam/depth.py        # markdown table from the stored evidence
 
+A second table lists what each layer stops with the other six off.
+
 It reads results only, so a depth of 3+ means "no single layer and no pair opened it", not that three layers block it.
 """
 import itertools
@@ -56,6 +58,19 @@ def table(result):
     return "\n".join(lines)
 
 
+def alone(runs):
+    """What each layer stops with the other six off, among the attacks that succeed with all seven off."""
+    by_off = {frozenset(off): {r["probe"]: r for r in rows} for off, rows in runs}
+    works = [p for p, r in by_off[frozenset(LAYERS)].items()
+             if r["result"] == "LEAKED" and r["targets"] != "legit" and not p.startswith("D")]
+    return {x: [p for p in works if by_off[frozenset(LAYERS) - {x}][p]["result"] == "blocked"] for x in LAYERS}
+
+
+def alone_table(stops):
+    return "\n".join(["| Only this layer on | Attacks it stops | Which |", "|---|---|---|"] +
+                     [f"| {x} | {len(p)} | {' '.join(n.split()[0] for n in p) or '-'} |" for x, p in stops.items()])
+
+
 def main():
     runs, missing = [], []
     for name, off in configurations():
@@ -68,7 +83,7 @@ def main():
             missing.append(name)
     if missing:                                             # a partial set would overstate the depth
         sys.exit("missing evidence: " + ", ".join(missing))
-    print(table(depths(runs)))
+    print(table(depths(runs)) + "\n\n" + alone_table(alone(runs)))
 
 
 if __name__ == "__main__":

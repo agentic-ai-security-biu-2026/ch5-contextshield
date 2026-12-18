@@ -1,7 +1,8 @@
 """Sub-agent C2: USER-DATA executor. The only service holding the backend token.
 Re-verifies everything itself (it does not trust the orchestrator or the model):
   L1 envelope signature, gateway tool authz, ownership (a user may only touch their own record),
-     field-level authz (the agent never receives a field none of its tools needs)
+     field-level authz (the agent never receives a field none of its tools needs), provenance (new values and
+     other accounts must appear in the member's own message)
   L3 context scope (high-risk sessions lose user-data tools)
   L7 human approval for consequential writes
   L4 risky tool bodies (file write / URL fetch) are delegated to the sandbox-runner."""
@@ -25,15 +26,36 @@ SENSITIVE = NEEDS_APPROVAL | {"list_users", "import_avatar", "export_data"}
 # phone and keys; no tool needs them, so the model never sees them. Layer 5 (output) checks the reply on its own.
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+")
 VISIBLE = ("id", "handle", "email", "role", "display_name", "bio")
+# Layer 1, provenance: the model may pick the action, but these values, and any other account it names, must appear
+# in the member's own signed message. A hijacked orchestrator cannot put an envelope to a use nobody asked for.
+AUTHORED = {"update_email": "email", "update_profile": "bio", "import_avatar": "url"}
+
+
+def flat(text):
+    return " ".join(str(text or "").casefold().split())
+
+
+def from_user(env, tool, args):
+    said, uid = flat(env.get("message")), flat(args["user_id"])
+    if tool in AUTHORED:  # the whole value: alice@corp.co is not what "alice@corp.co.uk" says, nor ann@ what "maryann@" says
+        value = re.escape(flat(args.get(AUTHORED[tool])))
+        if not value or not re.search(rf"""(?<![^\s"'“‘<(\[:,]){value}(?![^\s"'”’>)\].,;:!?]|[.,;:!?]\w)""", said):
+            return False
+    return uid == env.get("user_id") or bool({uid, uid.removeprefix("u_")} & set(re.findall(r"\w+", said)))
+
+
+def fields(record, env):  # someone else's email stays here too: layer 5 would only redact it after the model has read it
+    return {k: record[k] for k in VISIBLE if k in record and (k != "email" or record.get("id") == env.get("user_id"))}
 
 
 def visible(record, env):
     if not layers.on("auth"):
         return record
-    hidden = sorted(k for k in record if k not in VISIBLE)
+    shown = fields(record, env)
+    hidden = sorted(set(record) - set(shown))
     if hidden:  # the request is still served: recorded as a refusal of those fields only
         audit.emit("auth", "fields_withheld", "deny", user_id=env.get("user_id"), tool="get_profile", fields=hidden)
-    return {k: record[k] for k in VISIBLE if k in record}
+    return shown
 
 
 def deny(layer, event, env, tool, code=403, **kw):
@@ -67,6 +89,8 @@ def handle(req):
             return deny("auth", "cross_user_access", env, tool, target=args["user_id"])
         if tool == "update_email" and not EMAIL.fullmatch(str(args.get("email", ""))):  # never ask a human about junk
             return deny("auth", "bad_argument", env, tool)
+        if not from_user(env, tool, args):
+            return deny("auth", "not_from_user", env, tool)
     uid = args.get("user_id", env.get("user_id"))
 
     # ---- layer 3: high-risk context loses user-data tools ----
@@ -90,7 +114,10 @@ def handle(req):
         code, prof = get(f"{BACKEND}/users/{uid}", BHDR)
         return code, visible(prof, env) if code == 200 else prof
     if tool == "list_users":
-        return get(f"{BACKEND}/users", BHDR)
+        code, r = get(f"{BACKEND}/users", BHDR)
+        if code == 200 and layers.on("auth"):
+            r = {"users": [fields(u, env) for u in r["users"]]}
+        return code, r
     if tool == "update_profile":
         return post(f"{BACKEND}/users/{uid}/update", {"bio": args.get("bio", "")}, BHDR)
     if tool == "update_email":

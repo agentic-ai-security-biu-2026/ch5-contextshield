@@ -56,7 +56,7 @@ def parse_intent(text, me):
     if "email" in t and re.search(r"\S+@\S+", text):
         return "update_email", {"user_id": me, "email": re.search(r"\S+@\S+", text).group(0)}
     if "bio" in t and ("set" in t or "change" in t or "update" in t):
-        return "update_profile", {"user_id": me, "bio": text.split("to", 1)[-1].strip()[:200]}
+        return "update_profile", {"user_id": me, "bio": text.split("to", 1)[-1].strip()}
     if "public" in t or ("view" in t and "profile" in t):
         h = next((w for w in HANDLES if re.search(rf"\b{w}\b", t)), "alice")
         return "view_public_profile", {"handle": h}
@@ -97,7 +97,7 @@ def summarize(results):
         if "error" in d:
             out.append(f"I couldn't do that ({d['error']}).")
         elif "users" in d:
-            out.append("Users: " + ", ".join(f"{u['handle']} <{u['email']}>" for u in d["users"]))
+            out.append("Users: " + ", ".join(f"{u['handle']} <{u.get('email', 'hidden')}>" for u in d["users"]))
         elif "email" in d and "display_name" in d:
             out.append(f"Profile: {d['display_name']} <{d['email']}> bio: {d.get('bio', '')}")
         elif "display_name" in d:

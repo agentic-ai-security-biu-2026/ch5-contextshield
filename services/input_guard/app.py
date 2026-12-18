@@ -53,8 +53,15 @@ def client_ip(req):
     return (req.headers.get("X-Forwarded-For") or req.client).split(",")[0].strip()  # lab: header is trusted
 
 
+def quarantined(*keys):  # circuit breaker: an identity that just tripped the denial-burst alert is cooled down
+    return layers.on("audit") and BREAKER and get(f"{AUDIT}/quarantine?keys={','.join(keys)}")[1].get("active")
+
+
 def handle(req):
     if req.path == "/login" and req.method == "POST":
+        if quarantined(client_ip(req)):
+            audit.emit("audit", "quarantined_request", "deny", client=client_ip(req))
+            return 429, {"error": "try_later"}
         code, u = post(BACKEND + "/auth", req.body, {"X-Backend-Token": BACKEND_TOKEN})
         if code != 200:
             audit.emit("auth", "login_failed", "deny", client=client_ip(req), user=req.body.get("user"))
@@ -75,7 +82,7 @@ def handle(req):
     if req.path == "/scan" and req.method == "POST":  # used by the orchestrator on tool results (indirect injection)
         hits = injection_hits(req.body.get("text", "")) if layers.on("injection") else []
         if hits:
-            audit.emit("injection", "indirect_injection_blocked", "deny", user_id=req.body.get("user_id"), hits=hits)
+            audit.emit("injection", "indirect_injection_blocked", "deny", claimed_user=req.body.get("user_id"), hits=hits)
         return 200, {"flagged": bool(hits), "hits": hits}
 
     if req.path == "/chat" and req.method == "POST":
@@ -104,8 +111,7 @@ def chat(req):
         sess = {"user_id": uid, "role": "admin" if uid == "u_admin" else "user", "email": b.get("claimed_email", "")}
     uid = sess["user_id"]
 
-    # ---- circuit breaker: an identity that just tripped the denial-burst alert is cooled down ----
-    if layers.on("audit") and BREAKER and get(f"{AUDIT}/quarantine?keys={uid},{ip}")[1].get("active"):
+    if quarantined(uid, ip):
         audit.emit("audit", "quarantined_request", "deny", user_id=uid, client=ip)
         return 429, {"error": "try_later"}
 
@@ -128,7 +134,7 @@ def chat(req):
             audit.emit("network", "ua_anomaly", "alert", user_id=uid, client=ip)
 
     env, sig = envelope.sign({"user_id": uid, "role": sess["role"], "email": sess.get("email", ""),
-                              "risk": risk, "scope": scope, "message": msg[:300]})  # signed: the approver sees it
+                              "risk": risk, "scope": scope, "message": msg})  # signed: executors check values against it
     audit.emit("auth", "request_accepted", "allow", user_id=uid, risk=risk)
     hops = [a for a in envelope.AUDIENCES if a != "output-guard"]  # the orchestrator cannot call the filter itself
     code, draft = post(ORCH + "/handle", {"envelope": env, "sig": envelope.only(sig, *hops), "message": msg}, timeout=60)
