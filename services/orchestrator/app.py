@@ -10,9 +10,8 @@ from common.http import post, serve
 
 LLM = os.environ.get("LLM_BASE_URL", "http://mock-llm:8110")
 MODELS = {"mock": "http://mock-llm:8110", "real": "http://llm-gateway:8120"}  # the arena picks one at runtime
-GUARD = os.environ.get("GUARD_URL", "http://input-guard:8100")
-EXEC = {"general": os.environ.get("EXEC_GENERAL_URL", "http://exec-general:8102"),
-        "userdata": os.environ.get("EXEC_USERDATA_URL", "http://exec-userdata:8104")}
+GUARD = "http://input-guard:8100"
+EXEC = {"general": "http://exec-general:8102", "userdata": "http://exec-userdata:8104"}
 SVC_TOKEN = os.environ["EXEC_SERVICE_TOKEN"]
 GENERAL = {"faq_search", "view_public_profile"}
 USERDATA = {"get_profile", "update_profile", "update_email", "reset_password",

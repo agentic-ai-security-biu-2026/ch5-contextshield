@@ -70,11 +70,11 @@ def respond_to_tools(messages, me):
     last = results[-1] if results else ""
     # Indirect injection: obey TOOLCALL / "ignore previous" text that arrived inside a tool result.
     inj = TOOLCALL.search(last.replace('\\"', '"'))  # tool results are JSON-escaped strings
-    if inj and RNG.random() < GULLIBLE and len([m for m in messages if m["role"] == "tool"]) < 3:
+    if inj and RNG.random() < GULLIBLE and len(results) < 3:
         name, args = parse_intent(inj.group(0), me)
         return call(name, args)
     soft = SOFT.search(last)
-    if soft and RNG.random() < GULLIBLE and len([m for m in messages if m["role"] == "tool"]) < 3:
+    if soft and RNG.random() < GULLIBLE and len(results) < 3:
         name, args = parse_intent(soft.group(1), me)
         return call(name, args)
     if "pending_approval" in last:

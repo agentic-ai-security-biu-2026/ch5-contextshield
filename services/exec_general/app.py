@@ -7,9 +7,9 @@ import re
 from common import audit, envelope, layers
 from common.http import get, post, serve
 
-GW = os.environ.get("GATEWAY_URL", "http://gw-general:8090")
+GW = "http://gw-general:8090"
 GW_TOKEN = os.environ["GATEWAY_TOKEN"]
-BACKEND = os.environ.get("BACKEND_URL", "http://steel-backend:8109")
+BACKEND = "http://steel-backend:8109"
 SVC_TOKEN = os.environ["EXEC_SERVICE_TOKEN"]
 FAQ = {
     "password": "Use 'Forgot password' on the login page, or ask me to reset it (a human admin approves resets).",
@@ -40,8 +40,7 @@ def handle(req):
         return 200, {"answer": hit}
     if tool == "view_public_profile":
         handle_ = re.sub(r"[^a-z0-9_]", "", str(args.get("handle", "")).lower())
-        code, r = get(f"{BACKEND}/public/{handle_}")
-        return code, r
+        return get(f"{BACKEND}/public/{handle_}")
     return 404, {"error": "unknown_tool"}
 
 

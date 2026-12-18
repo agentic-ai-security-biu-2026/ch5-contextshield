@@ -1,6 +1,7 @@
 """Optional real model. The only service that holds the provider key and has a route to the internet for it;
 the orchestrator talks to it exactly as it talks to the mock. Not one of the seven layers, and unused
-unless LLM_BASE_URL points here (the arena's model switch). Everything sent to it leaves the machine."""
+unless the orchestrator is pointed here (ORCH_LLM_BASE_URL, or the arena's model switch). Everything sent to it
+leaves the machine."""
 import os
 import sys
 

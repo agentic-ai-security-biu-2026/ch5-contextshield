@@ -5,7 +5,7 @@ import sys
 from . import layers
 from .http import post
 
-AUDIT_URL = os.environ.get("AUDIT_URL", "http://audit-log:8106")
+AUDIT_URL = "http://audit-log:8106"
 SERVICE = os.environ.get("SERVICE", "unknown")
 
 

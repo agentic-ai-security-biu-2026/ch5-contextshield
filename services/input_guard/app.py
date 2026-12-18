@@ -10,11 +10,11 @@ import unicodedata
 from common import audit, envelope, layers
 from common.http import get, post, serve
 
-BACKEND = os.environ.get("BACKEND_URL", "http://steel-backend:8109")
+BACKEND = "http://steel-backend:8109"
 BACKEND_TOKEN = os.environ["BACKEND_AUTH_TOKEN"]  # good for /auth only, cannot read or change user data
-ORCH = os.environ.get("ORCH_URL", "http://orchestrator:8101")
-AUDIT = os.environ.get("AUDIT_URL", "http://audit-log:8106")
-OUT = os.environ.get("OUTPUT_URL", "http://output-guard:8103")
+ORCH = "http://orchestrator:8101"
+AUDIT = audit.AUDIT_URL
+OUT = "http://output-guard:8103"
 FAILED = "Sorry, I couldn't finish that."
 BREAKER = int(os.environ.get("BREAKER_SECONDS", "60"))
 BASELINE = {}  # user_id -> {"net": "203.0.113", "ua": "..."}  learned at login
