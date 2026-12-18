@@ -341,6 +341,10 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, out) if out else self.send(404, {"error": "No saved run with that name."})
         if path == "/api/matrix":
             return self.send(200, matrix())
+        if path == "/api/blast":  # its own process: the measurement patches os.environ and module globals
+            r = subprocess.run([sys.executable, os.path.join(ROOT, "redteam", "blast_radius.py"), "--json"],
+                               capture_output=True, text=True)
+            return self.send(502, {"error": "The measurement failed."}) if r.returncode else self.send(200, json.loads(r.stdout))
         self.send(404, {"error": "not_found"})
 
     def do_POST(self):

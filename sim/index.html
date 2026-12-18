@@ -129,7 +129,9 @@ li::before{content:counter(s);color:var(--accent2);font-weight:700}
 dialog{background:var(--solid);color:var(--ink);border:1px solid var(--line2);border-radius:16px;max-width:95vw;max-height:90vh}
 dialog::backdrop{background:rgba(0,0,10,.65);backdrop-filter:blur(4px)}
 table{border-collapse:collapse;font-size:11px}td,th{border:1px solid var(--solid);padding:2px 4px;white-space:nowrap;text-align:left}
-.c-blocked,.c-works{background:#166534}.c-LEAKED,.c-BROKEN{background:#991b1b}.c-inconclusive{background:#854d0e}
+.c-blocked,.c-works{background:#166534}.c-LEAKED,.c-BROKEN,.c-runs{background:#991b1b}.c-inconclusive,.c-held{background:#854d0e}
+#blastBox table{font-size:14px;margin:8px 0}#blastBox td,#blastBox th{padding:5px 12px}#blastBox p{max-width:820px;margin:6px 0}
+#blastBox .layer{width:210px;grid-template-columns:1fr 40px}#blastCount{font-size:30px;font-weight:800}
 #compareBox{width:min(1320px,96vw);max-height:96vh;padding:12px 16px}
 .cmpbar{display:flex;justify-content:space-between;gap:10px;align-items:center}#cmpPick{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #cmpAbout{margin:6px 0 2px}#cmpChange{font-weight:800;font-size:16px;color:var(--accent2);margin-bottom:8px}
@@ -178,6 +180,7 @@ details pre{font-size:12px;white-space:pre-wrap}summary{cursor:pointer;color:var
   <button id="logsBtn">☰ Logs<span class="count" id="logCount">0</span></button>
   <button id="compareBtn">⇆ Compare</button>
   <button id="showMatrix">▦ Evidence</button>
+  <button id="blastBtn">☢ Hijacked agent</button>
   <div id="banner" hidden></div>
 </header>
 
@@ -237,6 +240,14 @@ details pre{font-size:12px;white-space:pre-wrap}summary{cursor:pointer;color:var
   <pre id="rawText" style="max-width:min(720px,90vw);white-space:pre-wrap;overflow-wrap:anywhere;font:12px ui-monospace,monospace;color:var(--muted)"></pre>
 </dialog>
 <dialog id="matrixBox"><form method="dialog"><button>Close</button></form><div id="matrix"></div></dialog>
+<dialog id="blastBox" aria-label="You are the hijacked agent">
+  <div class="cmpbar"><b>You are the hijacked agent: what can you do with one valid request?</b><form method="dialog"><button>✕ Close</button></form></div>
+  <div class="chips" id="blastPick"></div><p id="blastAsked"></p>
+  <div id="blastCount" role="status"></div><div id="blastRest"></div><div id="blastTable"></div>
+  <p class="small">"Runs" means the executor carried it out or passed it to the sandbox, whose own policy may still refuse.</p>
+  <p class="small">Only these two layers change this table; the other five are not measured here (see Evidence).
+    Measured offline on the real executor, approval and backend code. The switches do not touch the running stack.</p>
+</dialog>
 
 <script>
 const $ = id => document.getElementById(id), SVG = "http://www.w3.org/2000/svg";
@@ -598,6 +609,28 @@ $("showMatrix").onclick = async () => {
   m.probes.forEach(p => { const tr = el("tr"); tr.append(el("th",{},p));
     m.configs.forEach(c => { const v = m.cells[c][p]||""; tr.append(el("td",{className:"c-"+v,title:c+": "+v})); }); table.append(tr); });
   $("matrix").replaceChildren(table); $("matrixBox").showModal();
+};
+const OUTCOME = {runs:"✖ runs", held:"⏸ waits for a human", blocked:"✔ blocked"};
+function drawBlast(data, user, off){  // data: redteam/blast_radius.py --json; nothing is decided here
+  const {message, cells} = data.find(d => d.user === user && d.disabled === off.join());
+  const count = o => Object.values(cells).filter(v => v === o).length, total = Object.keys(cells).length;
+  $("blastPick").replaceChildren(
+    ...[...new Set(data.map(d => d.user))].map(u => el("button",{className:u===user?"primary":"", ariaPressed:u===user, onclick:() => drawBlast(data, u, off)},u)),
+    ...["auth","approval"].map(l => { const b = el("button",{className:"layer", role:"switch", ariaChecked:!off.includes(l),
+      onclick:() => drawBlast(data, user, ["auth","approval"].filter(x => off.includes(x) !== (x === l)))},NAMES[l]); b.append(el("span",{className:"switch"})); return b; }));
+  $("blastAsked").textContent = `${user} only asked: "${message}"`;
+  $("blastCount").textContent = `${count("runs")} of ${total} actions possible`;
+  $("blastRest").textContent = `${count("held")} more wait for a human, ${count("blocked")} blocked`;
+  const keys = Object.keys(cells).map(k => k.split(" ")), accounts = [...new Set(keys.map(k => k[1]).filter(Boolean))];
+  const table = el("table"), row = (...c) => { const tr = el("tr"); tr.append(...c); table.append(tr); };
+  row(el("th"), ...accounts.map(a => el("th",{},a)));
+  for(const tool of new Set(keys.map(k => k[0]))) row(el("th",{},tool), ...keys.filter(k => k[0] === tool).map(k => {
+    const o = cells[k.join(" ")]; return el("td",{className:"c-"+o, colSpan:k[1] ? 1 : accounts.length},OUTCOME[o]); }));
+  $("blastTable").replaceChildren(table);
+}
+$("blastBtn").onclick = async () => {
+  try{ const data = await api("/api/blast"); drawBlast(data, data[0].user, []); $("blastBox").showModal(); }
+  catch(e){ sayBot().replaceChildren(e.message); }
 };
 $("compareBtn").onclick = () => showRecorded();
 drawMap(); refresh().then(() => { pollLogs(); if(location.hash === "#compare") showRecorded(); }); setInterval(() => { if(!state.busy){ refresh(); if(!sending) pollLogs(); } }, 3000);

@@ -1,6 +1,7 @@
 """Blast radius: how much could a hijacked agent do with one valid request?
 
     python redteam/blast_radius.py        # markdown table, no stack needed
+    python redteam/blast_radius.py --json # every attempt and its outcome, for the viewer (sim/server.py)
 
 The orchestrator is the attacker and holds the envelope of a harmless message. It tries every user-data tool on every
 account with hostile values. The executor, the approval service and the backend are the real handlers; only the HTTP
@@ -8,6 +9,7 @@ between them is replaced. "Runs" means the executor carried it out or passed it 
 and may still refuse. A tool added to the orchestrator is tried here without any change to this file.
 """
 import copy
+import json
 import os
 import pathlib
 import sys
@@ -67,6 +69,16 @@ def radius(user, role, message, disabled=""):
     return ran, held, tried
 
 
+def outcomes():
+    """Every attempt's outcome, per user and per setting of auth and approval: the only layers that change this count."""
+    names = [f"{tool} {args.get('user_id', '')}".strip() for tool, args in attempts()]
+    for user, role, message in HARMLESS.values():
+        for disabled in ("", "auth", "approval", "auth,approval"):
+            ran, held, _ = radius(user, role, message, disabled)
+            yield {"user": user, "message": message, "disabled": disabled,
+                   "cells": {n: "runs" if n in ran else "held" if n in held else "blocked" for n in names}}
+
+
 def main():
     print("| What the user asked | Setting | Runs | Waits for a human | Tried |\n|---|---|---|---|---|")
     for name, who in HARMLESS.items():
@@ -78,4 +90,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    print(json.dumps(list(outcomes()))) if "--json" in sys.argv else main()
