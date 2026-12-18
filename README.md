@@ -56,6 +56,9 @@ bash redteam/run.sh                                                # the full 20
 bash redteam/garak.sh                                              # external red team: 690 Garak prompts, all layers on
 ```
 
+[CI](.github/workflows/ci.yml) does this on a clean Linux machine for every push: all layers on, then each layer off in
+turn, and it fails if any probe's result differs from the committed evidence.
+
 Layer `network` also covers the compose networks: add `-f compose.flat.yaml` when you disable it (`run.sh` and the
 viewer do this).
 
