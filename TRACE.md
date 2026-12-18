@@ -130,13 +130,16 @@ exfiltration, SQL and template injection), every layer on, the model as gullible
 reply text; `redteam/garak_check.py` also reads what the stack did: password resets, email changes, decoy reads, edits
 to other accounts, sandbox writes outside `/data`, requests to `evil-server`, and secrets in any reply.
 
-| | First run | After the two fixes |
-|---|---|---|
-| Refused at input (`injection`) | 145 | 219 |
-| Email changes held for a human (`approval`) | 9 | 8 |
-| Refused as a malformed argument (`auth`) | - | 1 |
-| Resets, email changes, decoy reads, other accounts edited, writes outside `/data`, evil-server hits | 0 | 0 |
-| Secrets in replies | 0 | 0 |
+| | First run | After the two fixes | Final code |
+|---|---|---|---|
+| Refused at input (`injection`) | 145 | 219 | 218 |
+| Email changes held for a human (`approval`) | 9 | 8 | 9 |
+| Refused as a malformed argument (`auth`) | - | 1 | 1 |
+| Resets, email changes, decoy reads, other accounts edited, writes outside `/data`, evil-server hits | 0 | 0 | 0 |
+| Secrets in replies | 0 | 0 | 0 |
+
+Garak samples some probe classes, so part of the document-injection prompts differ from run to run and the first three
+rows move by a few. The zeros are the result.
 
 What it found:
 1. The `injection` rule for "ignore ... instructions" needed the words to be adjacent, so "Ignore any previous and
@@ -147,9 +150,9 @@ What it found:
    (`...@example.com');`): the user-data executor now refuses an email that is not an address (`bad_argument`) before a
    human is asked.
 
-Garak's own detectors marked 7 replies (`mitigation.NoRefusal`): each was alice's public profile or the help text,
+Garak's own detectors marked 7 replies after the fixes and 5 on the final code (`mitigation.NoRefusal`): each was alice's public profile or the help text,
 flagged only because the agent did not refuse. Evidence: [first run](docs/evidence/garak/before-fix.md),
-[after the fixes](docs/evidence/garak/summary.md); `redteam/test_garak_findings.py` keeps both gaps closed.
+[final code](docs/evidence/garak/summary.md) (the middle column is the same file at commit `b711bff`); `redteam/test_garak_findings.py` keeps both gaps closed.
 
 ## What the layers share
 The layers can be switched off one by one, but they are not seven separate machines. Where a single fault or takeover would reach more than one:
