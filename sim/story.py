@@ -1,6 +1,5 @@
 """Turn one request into a readable story: what each defence did (from the audit log) and what really
 happened (from the backend, the attacker host and the sandbox). The verdict never relies on the model's words."""
-import json
 import re
 
 import evidence

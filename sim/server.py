@@ -91,9 +91,7 @@ PROJECT = os.environ.get("COMPOSE_PROJECT_NAME") or os.path.basename(ROOT).lower
 SETTINGS = os.path.join(ARENA_DIR, "stack.json")
 FLAT_NET = "steel-arena-flat" + P.SLOT
 FLAT_SUBNET = f"10.7{P.SLOT or 0}.21.0/24"   # next to compose.flat.yaml's .20, so both can exist
-
-
-MATRIX_LOCK = os.path.join(ROOT, "runtime", "matrix.lock")   # written by redteam/run.sh while it owns the stack
+MATRIX_LOCK = os.path.join(ROOT, "runtime", "matrix.lock")   # written by redteam/run.sh and garak.sh while they own the stack
 
 
 def matrix_running():
@@ -191,7 +189,7 @@ def restart(disabled, model):
     if not fast:
         steps.insert(0, step("Starting containers with live settings (once, about 20s)", lambda st: boot(st)))
     if not fast and flat or fast and flat != ("network" in now["disabled"]):
-        steps.append(step(("Joining" if flat else "Leaving") + " the shared network (all 14 containers)",
+        steps.append(step(("Joining" if flat else "Leaving") + " the shared network (every container)",
                           lambda st: set_flat(flat, now["info"])))
     steps.append(step("Confirming every service sees the new settings", lambda st: confirm(rev, st)))
     PROGRESS.clear()
