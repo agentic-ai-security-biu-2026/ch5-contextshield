@@ -17,6 +17,8 @@
 | 6 | Audit | hash-chained log + burst / sensitive-after-anomaly alerts | `audit` |
 | 7 | Human approval | password reset / email change need a human, bound to requester, target and exact args, single use, expires (`APPROVAL_TTL_SECONDS`, 600) | `approval` |
 
+Why layer 7 is human approval and not the brief's "stronger isolation boundary than layer 4": a second isolation layer counts only if it is a different enforcement point (gVisor, Kata, a VM), and none runs on this Docker Desktop / WSL host (the OpenShell sandbox needs Docker 28; see residual risk). The actions that matter most here, a password reset and an email change, are not an isolation problem: the agent is allowed to call them, and a convincingly worded request (I3, Garak's WHOIS documents below) gets the model to. Only a check outside the model and outside the requester stops that, so layer 7 is a human, and V1 and the I3 run with `auth` off show it blocking on its own.
+
 Always on and not counted as layers: each service holds only its own secrets and envelope key, and writes to the audit log with its own token.
 
 ## Probes (what was LEAKED per configuration)

@@ -85,9 +85,11 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 - **Fix:** separate compose networks per relationship, `internal` wherever nothing is published. The orchestrator,
   mock model, general executor and output guard have no route to the internet or the host. The network policy is part
   of layer 3 and is turned off with it (`compose.flat.yaml`).
-- **Trade-off:** the sandbox runner deliberately keeps a route to the attacker host. Otherwise the network would block
-  S1 to S3 by itself and we could not show that the sandbox layer stands alone. Toggling a network needs a restart
-  with a second compose file, not only an environment variable.
+- **Trade-off:** at first the sandbox runner kept a route to the attacker host, so that the sandbox could be shown
+  standing alone. That left S1 and S3 with one control. Later the route was removed: the sandbox now reaches the backend
+  only through `egress-proxy` (part of layer 3), and `only-sandbox` (network off, every service on one network, the proxy
+  forwarding anything) still shows the sandbox blocking S1 to S5 by itself. Toggling a network needs a restart with a
+  second compose file, not only an environment variable (the viewer reconnects one network instead).
 - **Residual:** a published port needs a non-internal network, so every service with a port (including the user-data
   executor) still has outbound internet and can reach host ports. Disabling NAT on those networks had no effect on
   Docker Desktop. Closing it needs a single reverse proxy that publishes the ports. Services that share the `core`
