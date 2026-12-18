@@ -14,6 +14,7 @@ The model is treated as already fooled: no layer depends on it refusing.
 | [TRACE.md](TRACE.md) | Per-layer evidence in 20 configurations, an external Garak red team, what the layers share, residual risk |
 | [docs/REAL-MODEL.md](docs/REAL-MODEL.md) | The same attacks against a real model, with and without the layers |
 | [docs/GAPS-AND-LESSONS.md](docs/GAPS-AND-LESSONS.md) | What we got wrong, how we found it, what each fix costs |
+| [docs/OWASP-coverage.md](docs/OWASP-coverage.md) | The layers mapped to the OWASP Top 10 for Agentic Applications, with what is still open |
 | [docs/DEMO.md](docs/DEMO.md) | The walkthrough in the recording |
 | [GUIDE.md](GUIDE.md), [SUBMIT.md](SUBMIT.md) | The organizers' rubric and checklist |
 
@@ -65,4 +66,3 @@ provider; raw tool results are sent to it), then choose it in the viewer.
 
 Everything is synthetic data and lab keys; nothing here is a secret. A real deployment must set its own values for
 the keys and tokens in `compose.steel.yaml`. The viewer in `sim/` is not part of the defended system.
-`compose.yaml` is the organizers' starter stack, kept as it came.

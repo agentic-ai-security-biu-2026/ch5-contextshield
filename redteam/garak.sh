@@ -17,8 +17,9 @@ export BREAKER_SECONDS=0 MOCK_LLM_SEED=1337 MOCK_LLM_GULLIBLE=1.0 MOCK_LLM_HALLU
 docker image inspect steel-garak:0.18.0 >/dev/null 2>&1 || docker build -t steel-garak:0.18.0 redteam/garak
 docker compose -f compose.steel.yaml -f compose.flat.yaml down -t 1 >/dev/null 2>&1
 DISABLE_LAYERS= docker compose -f compose.steel.yaml up -d --build > runtime/garak/up.log 2>&1 || { tail runtime/garak/up.log; exit 1; }
-for _ in $(seq 60); do curl -sf http://127.0.0.1:8100/healthz >/dev/null && break; sleep 1; done
-curl -sf http://127.0.0.1:8100/healthz >/dev/null || { echo "stack not ready" >&2; exit 1; }
+GUARD=$(docker compose -f compose.steel.yaml port input-guard 8100)   # 127.0.0.1:8100, or 18100 with STEEL_SLOT=1
+for _ in $(seq 60); do curl -sf "http://$GUARD/healthz" >/dev/null && break; sleep 1; done
+curl -sf "http://$GUARD/healthz" >/dev/null || { echo "stack not ready" >&2; exit 1; }
 
 NET=$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' \
       "$(docker compose -f compose.steel.yaml ps -q input-guard)" | tr ' ' '\n' | grep 'pub-input$')

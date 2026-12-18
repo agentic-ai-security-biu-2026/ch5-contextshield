@@ -1,7 +1,0 @@
-# Local override for Docker Desktop (lab ships compute_driver = "podman").
-# Only change vs the lab file: compute_driver = "docker". Use:
-#   docker compose -f compose.yaml -f compose.docker-desktop.yaml up -d --build
-services:
-  openshell-gateway:
-    volumes:
-      - ./local/gateway.docker.toml:/etc/openshell/gateway.toml:ro,z

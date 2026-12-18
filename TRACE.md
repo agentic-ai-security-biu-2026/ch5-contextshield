@@ -83,7 +83,7 @@ Blocking attacks only counts if members can still do their work, so every config
 For every attack: the fewest layers that had to be switched off, in our runs, before it succeeded. Of the 27 attacks,
 15 open with one layer off, 6 need two, 2 (I1, I2) were opened by no single layer and no pair, and 4 did not succeed
 even with every layer off. The egress proxy and the user-data executor's field limit gave S1, S3 and O1 a second
-control. Half the attacks still have one control, not a backup: that is what makes each layer's toggle visible, and it
+control. More than half of the attacks still have one control, not a backup: that is what makes each layer's toggle visible, and it
 is also where the stack is thin. No single layer switched off let an attack reset another member's
 password (I2 and I3 aim at the admin); I2, the poisoned bio, needed more than two.
 
@@ -170,7 +170,7 @@ The layers can be switched off one by one, but they are not seven separate machi
 - An email change the model was talked into (Garak's WHOIS and email documents) has one control: `approval`. The human sees the masked new address and the untrusted text that led to it.
 - The fixed plan stops tool results from adding actions, not from colouring the reply text. It is enforced inside the orchestrator, so it does not hold if that service's code is taken over. A request whose next tool depends on the previous result is refused.
 - Not every probe is owned by one layer only: A1/A2/A4/K2 and N1/N2 have a single owner (`auth`, `network`), so disabling it exposes that gap.
-- The sandbox sends its downloads to `egress-proxy` because it is configured to (`http_proxy`). It has no network route to `evil-server` otherwise, but its published port's network still reaches the host and the internet: code that ignored the proxy setting could use that. S2, S4 and S5 have one owner (`sandbox`): they are file writes and a fetch attempt, which no network control sees.
+- The sandbox sends its downloads to `egress-proxy` because it is configured to (`http_proxy`). It has no network route to `evil-server` otherwise, but its published port's network still reaches the host and the internet: code that ignored the proxy setting could use that. S2, S4, S5 and S6 have one owner (`sandbox`): they are file writes and a fetch attempt, which no network control sees.
 - Services with a published port keep outbound internet access, including the user-data executor; the signer holds every envelope key; lab keys are public in this repository.
 - Replay budget (A5) shrinks, but does not close, the replay window: a captured envelope still gets 8 reads and, since A6, at most one state change per executor within 120 s, and is not bound to a specific tool or arguments.
 - Canary (C1/D3) detects, it does not prevent: the alert is raised by the backend even when every layer failed, but only if the audit layer is on and the decoy is touched.
