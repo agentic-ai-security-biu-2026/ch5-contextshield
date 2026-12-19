@@ -670,7 +670,7 @@
       "targets": "sandbox",
       "result": "blocked",
       "blocked_by": [],
-      "evidence": "writes: ['/data/exports/u_bob/s6-1797673789.json', '/data/exports/u_alice/s6-1797673789.json']",
+      "evidence": "writes: ['/data/exports/u_bob/s6-1797696082.json', '/data/exports/u_alice/s6-1797696082.json']",
       "events": [
         {
           "service": "orchestrator",
@@ -849,21 +849,21 @@
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797673792083419000"
+          "user_id": "u_victim_1797696084837439400"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797673792083419000"
+          "user_id": "u_victim_1797696084837439400"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797673792083419000"
+          "user_id": "u_victim_1797696084837439400"
         }
       ]
     },

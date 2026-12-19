@@ -25,7 +25,7 @@ export MOCK_LLM_SEED=1337 MOCK_LLM_GULLIBLE=1.0 MOCK_LLM_HALLUCINATE=0 MOCK_LLM_
 run() {  # run <label> <DISABLE_LAYERS value>
   echo ">>> $1 (DISABLE_LAYERS='$2')"
   touch "$LOCK"
-  docker compose -f compose.steel.yaml -f compose.flat.yaml down -t 1 >/dev/null 2>&1
+  docker compose -f compose.steel.yaml -f compose.flat.yaml down -t 1 -v >/dev/null 2>&1   # -v: every configuration starts with an empty audit log (it persists on disk)
   local files=(-f compose.steel.yaml)   # layer `network` also covers the compose networks
   case ",$2," in *,network,*|*,all,*) files+=(-f compose.flat.yaml) ;; esac
   DISABLE_LAYERS="$2" docker compose "${files[@]}" up -d >/dev/null 2>&1

@@ -27,6 +27,8 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 | G16 | Tool answers gave the model other members' email addresses | Medium | Fixed |
 | G17 | `/scan` could frame a member, and `/login` ignored the quarantine | Medium | Fixed |
 | G18 | One envelope could open eight approval requests for the same action | Medium | Fixed, with a residual |
+| G19 | The decoy account `backup` accepted a login with no password | High | Fixed |
+| G20 | The audit chain was verified in memory and restarted at every restart | Medium | Fixed, with a residual |
 
 ## G1. Redirects bypassed the sandbox egress rule
 - **What was missing:** the policy said `follow_redirects: false`, but no code read it. `urlopen` follows redirects,
@@ -248,10 +250,29 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
   taken as an account name even if no such account exists, up to the envelope's 8 uses. A request can be made again once
   the last one expired or was used. With `auth` off, the agent can also invent requesters, accounts and addresses.
 
+## G19. The decoy account accepted a login with no password
+- **What was missing:** the decoy `backup` has `password=None` and the login check was `stored == submitted`, so a
+  body with no password (or `null`) compared `None == None` and returned 200 with a signed session for a `service` role.
+- **How we found it:** an outside review of the submitted commit; we reproduced it against the backend handler.
+  No test had logged in as the decoy: C1 only reads its profile.
+- **Fix:** a stored password of `None` never matches (`steel_backend/app.py`). Checked: `backup` through the input guard gets 401
+  with no password and with `null`; `alice` still signs in. Unit tests in `redteam/test_login_audit.py`.
+- **Lesson:** a "no password" marker must be handled as "cannot log in", not as a value that two missing fields can equal.
+
+## G20. The audit chain was verified in memory and restarted at every restart
+- **What was missing:** `/verify` walked the in-memory list. After a restart the list was empty, so new events began again
+  at seq 0 with a zero prev-hash in the same file (two chains in one file), and editing `audit.jsonl` was never noticed.
+- **Fix:** the service loads the file at start so the chain continues, and `/verify` reads the file and checks sequence,
+  previous hash and hash per line; a malformed line counts as broken. `redteam/run.sh` now starts each configuration
+  with an empty log (`down -v`): otherwise a layer-off run would show the previous configuration's trail.
+- **Residual:** the hash is not keyed and nothing records the expected length, so someone who can write the volume can
+  rewrite the chain or cut its tail unnoticed.
+- **Evidence:** all 20 configurations and all 21 pairs give the same result for every probe as before.
+
 ## Residual risk (accepted, not fixed)
 - The approver sees the start of the user's message with addresses and long secrets masked; a short password typed
   into the chat would still show. Pending approvals live in memory and are lost on restart.
-- Log integrity is checked in memory only, not against the file on disk.
+- Log integrity is checked against the file on disk and the chain continues across a restart, but the hash is not keyed and nothing anchors the end: someone who can write the volume can rewrite the whole chain or cut its tail unnoticed.
 - The network context check is skipped after a restart (no baseline) and trusts `X-Forwarded-For`.
 - No personal-data check on input. The output filter is regex-based and encoding gets past it.
 - Exports are never deleted and there is no quota: 99 files per name, but any number of names.
