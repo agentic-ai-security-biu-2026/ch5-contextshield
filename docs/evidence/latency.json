@@ -1,94 +1,94 @@
 {
-  "rounds": 60,
+  "rounds": 100,
   "settings": {
     "all on": {
       "profile": {
-        "median_ms": 101.1,
-        "p95_ms": 136.1
+        "median_ms": 102.0,
+        "p95_ms": 143.7
       },
       "export": {
-        "median_ms": 101.3,
-        "p95_ms": 137.1
+        "median_ms": 94.5,
+        "p95_ms": 151.4
       }
     },
     "auth off": {
       "profile": {
-        "median_ms": 91.7,
-        "p95_ms": 134.9
+        "median_ms": 90.3,
+        "p95_ms": 137.3
       },
       "export": {
-        "median_ms": 88.1,
-        "p95_ms": 127.8
+        "median_ms": 86.7,
+        "p95_ms": 129.9
       }
     },
     "injection off": {
       "profile": {
-        "median_ms": 107.1,
-        "p95_ms": 148.7
+        "median_ms": 102.8,
+        "p95_ms": 144.6
       },
       "export": {
-        "median_ms": 103.9,
-        "p95_ms": 140.7
+        "median_ms": 94.7,
+        "p95_ms": 138.1
       }
     },
     "network off": {
       "profile": {
-        "median_ms": 100.5,
-        "p95_ms": 167.3
+        "median_ms": 103.4,
+        "p95_ms": 139.8
       },
       "export": {
-        "median_ms": 99.1,
-        "p95_ms": 142.0
+        "median_ms": 97.0,
+        "p95_ms": 150.8
       }
     },
     "sandbox off": {
       "profile": {
-        "median_ms": 99.4,
-        "p95_ms": 151.1
+        "median_ms": 103.7,
+        "p95_ms": 138.7
       },
       "export": {
-        "median_ms": 93.0,
-        "p95_ms": 154.2
+        "median_ms": 92.5,
+        "p95_ms": 149.4
       }
     },
     "output off": {
       "profile": {
-        "median_ms": 98.1,
-        "p95_ms": 133.6
+        "median_ms": 104.9,
+        "p95_ms": 144.1
       },
       "export": {
-        "median_ms": 96.2,
-        "p95_ms": 134.1
+        "median_ms": 96.3,
+        "p95_ms": 147.7
       }
     },
     "audit off": {
       "profile": {
-        "median_ms": 82.0,
-        "p95_ms": 114.9
+        "median_ms": 83.0,
+        "p95_ms": 129.3
       },
       "export": {
-        "median_ms": 78.8,
-        "p95_ms": 111.2
+        "median_ms": 81.8,
+        "p95_ms": 139.4
       }
     },
     "approval off": {
       "profile": {
-        "median_ms": 101.5,
-        "p95_ms": 152.6
+        "median_ms": 101.4,
+        "p95_ms": 155.6
       },
       "export": {
-        "median_ms": 97.9,
-        "p95_ms": 129.8
+        "median_ms": 96.8,
+        "p95_ms": 143.8
       }
     },
     "all off": {
       "profile": {
-        "median_ms": 76.3,
-        "p95_ms": 117.6
+        "median_ms": 76.5,
+        "p95_ms": 117.1
       },
       "export": {
-        "median_ms": 69.1,
-        "p95_ms": 113.3
+        "median_ms": 74.7,
+        "p95_ms": 115.8
       }
     }
   }

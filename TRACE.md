@@ -212,21 +212,24 @@ The layers can be switched off one by one, but they are not seven separate machi
 | `network` | three mechanisms: the session baseline and the egress proxy (toggle) and compose segmentation (needs `compose.flat.yaml` to switch off) |
 
 ## What the layers cost in response time
-Median / 95th percentile in ms, 60 rounds per setting, simulated model, one laptop
+Median / 95th percentile in ms, 100 rounds per setting, simulated model, one laptop, measured on commit `88d33e1`
 ([latency.json](docs/evidence/latency.json), `redteam/latency.py`):
 
 | Setting | View own profile | Export own data |
 |---------|------------------|-----------------|
-| all on | 101 / 136 | 101 / 137 |
-| `audit` off | 82 / 115 | 79 / 111 |
-| `auth` off | 92 / 135 | 88 / 128 |
-| any other single layer off | 98-107 / 134-167 | 93-104 / 130-154 |
-| all off | 76 / 118 | 69 / 113 |
+| all on | 102 / 144 | 94 / 151 |
+| `audit` off | 83 / 129 | 82 / 139 |
+| `auth` off | 90 / 137 | 87 / 130 |
+| any other single layer off | 101-105 / 139-156 | 92-97 / 138-151 |
+| all off | 76 / 117 | 75 / 116 |
 
-All seven together add about 25-32 ms. `audit` costs the most (about 20 ms: each event is sent and confirmed before the
-request goes on), then `auth` (about 10 ms). The other five are within the noise of this measurement. The table was measured before the provenance check (A8) was added; that check makes no network call. A real model's
-own response time comes on top. `network` is measured without its compose networks, and the human's decision time in
-`approval` is not included.
+All seven together add about 20-26 ms. `audit` costs the most (about 13-19 ms: each event is sent and confirmed before
+the request goes on), then `auth` (about 8-12 ms). The other five differ from "all on" by less than 3 ms in either
+direction, which is the noise of this measurement. The code measured includes the provenance check (A8), which makes no
+network call. Absolute times move with what else the machine is doing: two other runs of the same code, 60 rounds each
+and not saved, ran about twice as fast with a total overhead of 8-13 ms, so only the differences inside one run can be
+compared. A real model's own response time comes on top. `network` is measured without its compose networks, and the
+human's decision time in `approval` is not included.
 
 ## The organizers' AgentOps workshop, module by module
 The workshop secures another agent (Hermie, a water plant) with OpenShell, Keycloak and NeMo Guardrails. `GUIDE.md`
