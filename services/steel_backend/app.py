@@ -46,7 +46,7 @@ def authed(req):
 def auth(req, p):
     if p == "/auth" and req.method == "POST":
         u = next((x for x in USERS.values() if x["handle"] == req.body.get("user")), None)
-        if u and u["password"] == req.body.get("password"):
+        if u and u["password"] is not None and u["password"] == req.body.get("password"):  # None: decoy, no login
             return 200, {"user_id": u["id"], "role": u["role"], "email": u["email"], "epoch": EPOCH[u["id"]]}
         return 401, {"error": "bad_credentials"}
     uid = req.body.get("user_id")  # /auth/epoch and /auth/logout

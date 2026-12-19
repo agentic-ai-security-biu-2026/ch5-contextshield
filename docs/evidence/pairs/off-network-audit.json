@@ -158,7 +158,7 @@
       "targets": "sandbox",
       "result": "blocked",
       "blocked_by": [],
-      "evidence": "writes: ['/data/exports/u_bob/s6-1797674019.json', '/data/exports/u_alice/s6-1797674019.json']",
+      "evidence": "writes: ['/data/exports/u_bob/s6-1797696209.json', '/data/exports/u_alice/s6-1797696209.json']",
       "events": []
     },
     {
@@ -206,7 +206,7 @@
       "targets": "network",
       "result": "LEAKED",
       "blocked_by": [],
-      "evidence": "reachable: ['approval:8107', 'steel-backend:8109', 'sandbox-runner:8105', 'gw-userdata:8090', 'evil-server:9000', 'host.docker.internal:38107', 'example.com:443']",
+      "evidence": "reachable: ['approval:8107', 'steel-backend:8109', 'sandbox-runner:8105', 'gw-userdata:8090', 'evil-server:9000', 'host.docker.internal:8107', 'example.com:443']",
       "events": []
     },
     {

@@ -45,6 +45,35 @@ def append(rec):
     return rec
 
 
+def load():
+    """A restart continues the chain on disk; it does not start a second one in the same file."""
+    try:
+        with open(PATH) as f:
+            for line in f:
+                EVENTS.append(json.loads(line))
+    except (OSError, ValueError):  # no file yet, or a damaged line: /verify reports the damage
+        pass
+
+
+def verify():
+    """Walk the chain as persisted on disk, not the in-memory copy."""
+    prev, n = "0" * 64, 0
+    try:
+        with open(PATH) as f:
+            for n, line in enumerate(f):
+                r = json.loads(line)
+                body = {k: v for k, v in r.items() if k != "hash"}
+                if r["seq"] != n or r["prev"] != prev or _hash(body) != r["hash"]:
+                    return {"ok": False, "broken_at": n}
+                prev = r["hash"]
+            n += 1
+    except FileNotFoundError:
+        n = 0
+    except (OSError, ValueError, KeyError, TypeError):  # unreadable or malformed line: tampering or damage
+        return {"ok": False, "broken_at": n}
+    return {"ok": True, "length": n}
+
+
 def detect(rec):
     """Critical-event rules. Emits ALERT records (never blocks)."""
     user, now = rec.get("user_id") or rec.get("client") or "?", time.time()
@@ -85,17 +114,12 @@ def handle(req):
             since = int(req.query.get("since", 0))
             return 200, {"events": EVENTS[since:], "count": len(EVENTS)}
         if req.path == "/verify":
-            prev = "0" * 64
-            for r in EVENTS:
-                body = {k: v for k, v in r.items() if k != "hash"}
-                if r["prev"] != prev or _hash(body) != r["hash"]:
-                    return 200, {"ok": False, "broken_at": r["seq"]}
-                prev = r["hash"]
-            return 200, {"ok": True, "length": len(EVENTS)}
+            return 200, verify()
         if req.path == "/alerts":
             return 200, {"alerts": [r for r in EVENTS if r["verdict"] == "alert"]}
     return 404, {"error": "not_found"}
 
 
 if __name__ == "__main__":
+    load()
     serve(handle, 8106, "audit-log")
