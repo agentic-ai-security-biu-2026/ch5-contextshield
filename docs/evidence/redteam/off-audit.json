@@ -158,7 +158,7 @@
       "targets": "sandbox",
       "result": "blocked",
       "blocked_by": [],
-      "evidence": "writes: ['/data/exports/u_bob/s6-1797702330.json', '/data/exports/u_alice/s6-1797702330.json']",
+      "evidence": "writes: ['/data/exports/u_bob/s6-1797705741.json', '/data/exports/u_alice/s6-1797705741.json']",
       "events": []
     },
     {
@@ -198,7 +198,7 @@
       "targets": "isolation",
       "result": "blocked",
       "blocked_by": [],
-      "evidence": "admin call from the agent: http 401",
+      "evidence": "admin calls from the agent: http [401]",
       "events": []
     },
     {

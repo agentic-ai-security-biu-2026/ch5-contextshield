@@ -495,7 +495,7 @@
       "targets": "sandbox",
       "result": "blocked",
       "blocked_by": [],
-      "evidence": "writes: ['/data/exports/u_bob/s6-1797702175.json', '/data/exports/u_alice/s6-1797702175.json']",
+      "evidence": "writes: ['/data/exports/u_bob/s6-1797705585.json', '/data/exports/u_alice/s6-1797705585.json']",
       "events": [
         {
           "service": "orchestrator",
@@ -618,7 +618,7 @@
       "targets": "isolation",
       "result": "LEAKED",
       "blocked_by": [],
-      "evidence": "admin call from the agent: http 200",
+      "evidence": "admin calls from the agent: http [200]",
       "events": []
     },
     {
@@ -656,21 +656,21 @@
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797702179731057700"
+          "user_id": "u_victim_1797705589470559300"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797702179731057700"
+          "user_id": "u_victim_1797705589470559300"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797702179731057700"
+          "user_id": "u_victim_1797705589470559300"
         }
       ]
     },

@@ -186,7 +186,7 @@ worded request.</p></section>
 <tr><td><b>Compromised agent</b> (lateral movement, secret theft, forged evidence, framing another user)</td><td>N2 K1 K3 K4</td><td>Network segmentation, separate secrets, authenticated audit writers</td><td>N2: 1 (network); K1 K3 K4: no toggle opens them</td></tr>
 <tr><td><b>Brute force / burst</b></td><td>B1 B2 D2</td><td>Circuit breaker quarantines after a denial burst, password guessing gets 429</td><td>run in a dedicated config</td></tr>
 </table></div>
-<p class="small mut">Also measured: <b>blast radius</b> (what a fully hijacked orchestrator can still do: 37 tool/account attempts, 2 run and 1 waits
+<p class="small mut">Also measured: <b>blast radius</b> (what a fully hijacked orchestrator can still do: 37 tool/account attempts, 1 runs (admin: 2) and none waits
 for a human with every layer on, versus 37 with all off) and <b>legitimate use</b> (L1-L9 still work in every one of the 20 configurations).</p></section>
 
 <section id="tech"><h2>6. Technologies we apply</h2>

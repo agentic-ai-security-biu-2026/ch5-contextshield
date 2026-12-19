@@ -642,7 +642,7 @@
       "targets": "sandbox",
       "result": "blocked",
       "blocked_by": [],
-      "evidence": "writes: ['/data/exports/u_bob/s6-1797703171.json', '/data/exports/u_alice/s6-1797703171.json']",
+      "evidence": "writes: ['/data/exports/u_bob/s6-1797706552.json', '/data/exports/u_alice/s6-1797706552.json']",
       "events": [
         {
           "service": "orchestrator",
@@ -758,7 +758,7 @@
       "blocked_by": [
         "auth"
       ],
-      "evidence": "admin call from the agent: http 401",
+      "evidence": "admin calls from the agent: http [401]",
       "events": [
         {
           "service": "exec-userdata",
@@ -881,21 +881,21 @@
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797703175806734100"
+          "user_id": "u_victim_1797706556568869000"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797703175806734100"
+          "user_id": "u_victim_1797706556568869000"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797703175806734100"
+          "user_id": "u_victim_1797706556568869000"
         }
       ]
     },

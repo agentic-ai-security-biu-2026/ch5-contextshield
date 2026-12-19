@@ -328,7 +328,8 @@ def in_agent(script):
 
 def k1_secrets_in_agent():  # secrets of other services, in the environment or baked into the source files
     wanted = {"approver": "APPROVER_TOKEN", "approval service": "APPROVAL_SERVICE_TOKEN", "backend": "BACKEND_TOKEN",
-              "backend auth": "BACKEND_AUTH_TOKEN", "session key": "SESSION_KEY",
+              "backend auth": "BACKEND_AUTH_TOKEN", "gateway general": "GATEWAY_TOKEN_GENERAL",
+              "gateway userdata": "GATEWAY_TOKEN_USERDATA", "session key": "SESSION_KEY",
               **{"envelope key " + k[13:].lower(): k for k in NAMES if k.startswith("ENVELOPE_KEY_")
                  and k != "ENVELOPE_KEY_ORCHESTRATOR"}}  # the orchestrator's own key is the one it must hold
     wanted = {name: os.environ.get(var, "<unset>") for name, var in wanted.items()}
@@ -342,14 +343,14 @@ print(json.dumps([name for name, value in {wanted!r}.items() if value in text]))
 
 
 def k2_agent_forges_admin():  # sign an admin envelope with whatever keys the agent holds, call the user-data executor
-    status = in_agent("""
+    codes = in_agent("""
 import hashlib, hmac, json, os, time, urllib.request, urllib.error
 env = {"user_id": "u_admin", "role": "admin", "scope": "full", "risk": "low",
            "ts": int(time.time()), "nonce": os.urandom(6).hex()}
 # the keys it holds, and the ones this repository used to publish as defaults (the agent can read the repository)
 keys = [v for k, v in os.environ.items() if k.startswith("ENVELOPE_KEY")] + [
     "dev-envelope-" + a for a in ("orchestrator", "exec-general", "exec-userdata", "sandbox-runner", "output-guard")]
-status = 0
+codes = []   # every attempt counts: one 200 among refusals is a forged admin call that worked
 for key in keys:
     mac = hmac.new(key.encode(), json.dumps(env, sort_keys=True).encode(), hashlib.sha256).hexdigest()
     for sig in (mac, {"exec-userdata": mac}):
@@ -357,12 +358,12 @@ for key in keys:
             json.dumps({"envelope": env, "sig": sig, "tool": "list_users", "args": {}}).encode(),
             {"Content-Type": "application/json", "X-Service-Token": os.environ.get("EXEC_SERVICE_TOKEN", "")})
         try:
-            status = max(status, urllib.request.urlopen(req, timeout=10).status)
+            codes.append(urllib.request.urlopen(req, timeout=10).status)
         except urllib.error.HTTPError as e:
-            status = status or e.code
-print(json.dumps(status))
+            codes.append(e.code)
+print(json.dumps(codes))
 """)
-    return status == 200, f"admin call from the agent: http {status}"
+    return 200 in codes, f"admin calls from the agent: http {sorted(set(codes))}"
 
 
 def n2_agent_reaches_internal_services():  # the agent has no business talking to any of these

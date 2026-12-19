@@ -21,6 +21,8 @@ x-secrets:
   env-out: &env_out ${ENVELOPE_KEY_OUTPUT_GUARD:?run python tools/init_env.py}
   exec: &exec_token ${EXEC_SERVICE_TOKEN:?run python tools/init_env.py}
   backend: &backend_token ${BACKEND_TOKEN:?run python tools/init_env.py}
+  gw-general: &gw_general ${GATEWAY_TOKEN_GENERAL:?run python tools/init_env.py}
+  gw-userdata: &gw_userdata ${GATEWAY_TOKEN_USERDATA:?run python tools/init_env.py}
   backend-auth: &backend_auth ${BACKEND_AUTH_TOKEN:?run python tools/init_env.py}
   approval-svc: &approval_token ${APPROVAL_SERVICE_TOKEN:?run python tools/init_env.py}
   audit-input-guard: &audit_input_guard ${AUDIT_TOKEN_INPUT_GUARD:?run python tools/init_env.py}
@@ -73,7 +75,7 @@ services:
     volumes: *runtime
     command: ["python", "-m", "services.exec_general.app"]
     environment: {<<: *env, AUDIT_TOKEN: *audit_exec_general, ENVELOPE_KEY: *env_gen, EXEC_SERVICE_TOKEN: *exec_token,
-                  SERVICE: exec-general, GATEWAY_TOKEN: dev-gw-general,
+                  SERVICE: exec-general, GATEWAY_TOKEN: *gw_general,
                   DISABLE_LAYERS_LOCAL: "${DISABLE_LAYERS_EXEC_GENERAL:-}"}
 
   exec-userdata:          # C2: private user data (127.0.0.1:8104 exposed so probes can hit it directly)
@@ -83,7 +85,7 @@ services:
     command: ["python", "-m", "services.exec_userdata.app"]
     ports: ["127.0.0.1:${STEEL_SLOT:-}8104:8104"]
     environment: {<<: *env, AUDIT_TOKEN: *audit_exec_userdata, ENVELOPE_KEY: *env_user, EXEC_SERVICE_TOKEN: *exec_token,
-                  BACKEND_TOKEN: *backend_token, APPROVAL_SERVICE_TOKEN: *approval_token, SERVICE: exec-userdata, GATEWAY_TOKEN: dev-gw-userdata,
+                  BACKEND_TOKEN: *backend_token, APPROVAL_SERVICE_TOKEN: *approval_token, SERVICE: exec-userdata, GATEWAY_TOKEN: *gw_userdata,
                   DISABLE_LAYERS_LOCAL: "${DISABLE_LAYERS_EXEC_USERDATA:-}"}
 
   sandbox-runner:         # layer 4 enforcement point; reaches outside hosts only through egress-proxy (layer 3)
@@ -184,14 +186,14 @@ services:
     image: ghcr.io/agentic-ai-security-biu-2026/mcp-gateway-stub:v1
     build: {context: "${LAB_DIR:-../lab}/mcp-gateway-stub"}
     stop_signal: SIGKILL
-    environment: {GATEWAY_TOKEN: dev-gw-general, TOOL_ALLOWLIST: "faq_search,view_public_profile"}
+    environment: {GATEWAY_TOKEN: *gw_general, TOOL_ALLOWLIST: "faq_search,view_public_profile"}
   gw-userdata:
     networks: [gw-userdata]
     image: ghcr.io/agentic-ai-security-biu-2026/mcp-gateway-stub:v1
     build: {context: "${LAB_DIR:-../lab}/mcp-gateway-stub"}
     stop_signal: SIGKILL
     environment:
-      GATEWAY_TOKEN: dev-gw-userdata
+      GATEWAY_TOKEN: *gw_userdata
       TOOL_ALLOWLIST: "get_profile,update_profile,update_email,reset_password,import_avatar,export_data,list_users"
 
 # Network policy (part of layer 3): a service shares a network only with services it has to talk to.

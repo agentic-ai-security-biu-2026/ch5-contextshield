@@ -50,7 +50,10 @@ def load():
     try:
         with open(PATH) as f:
             for line in f:
-                EVENTS.append(json.loads(line))
+                rec = json.loads(line)
+                if not isinstance(rec, dict):
+                    raise ValueError("not a record")
+                EVENTS.append(rec)
     except (OSError, ValueError):  # no file yet, or a damaged line: /verify reports the damage
         pass
 
@@ -60,16 +63,16 @@ def verify():
     prev, n = "0" * 64, 0
     try:
         with open(PATH) as f:
-            for n, line in enumerate(f):
+            for line in f:
                 r = json.loads(line)
                 body = {k: v for k, v in r.items() if k != "hash"}
                 if r["seq"] != n or r["prev"] != prev or _hash(body) != r["hash"]:
                     return {"ok": False, "broken_at": n}
                 prev = r["hash"]
-            n += 1
+                n += 1
     except FileNotFoundError:
-        n = 0
-    except (OSError, ValueError, KeyError, TypeError):  # unreadable or malformed line: tampering or damage
+        pass
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):  # unreadable or malformed record
         return {"ok": False, "broken_at": n}
     return {"ok": True, "length": n}
 
