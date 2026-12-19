@@ -4,11 +4,11 @@
 import os
 import unittest
 
-from common import envelope
+from redteam._env import KEYS
 
 os.environ.update({"SESSION_KEY": "k", "BACKEND_AUTH_TOKEN": "t", "GATEWAY_TOKEN": "t", "BACKEND_TOKEN": "t",
                    "APPROVAL_SERVICE_TOKEN": "t", "EXEC_SERVICE_TOKEN": "t", "AUDIT_TOKEN": "t"})
-os.environ.update({"ENVELOPE_KEY_" + a.upper().replace("-", "_"): "k-" + a for a in envelope.AUDIENCES})
+os.environ.update(KEYS)
 from services.exec_userdata import app as c2  # noqa: E402
 from services.input_guard import app as guard  # noqa: E402
 

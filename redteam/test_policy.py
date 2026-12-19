@@ -12,9 +12,9 @@ from unittest import mock
 
 os.environ.setdefault("POLICY_FILE", os.path.join(os.path.dirname(__file__), "..", "policy", "steel-c2.yaml"))
 from common import envelope  # noqa: E402
+from redteam._env import KEYS  # noqa: E402
 from services.sandbox_runner import app  # noqa: E402
 
-KEYS = {"ENVELOPE_KEY_" + a.upper().replace("-", "_"): "k-" + a for a in envelope.AUDIENCES}
 AVATAR = {"tool": "import_avatar", "url": "http://steel-backend:8109/static/avatar.png"}
 EXPORT = {"tool": "export_data", "user_id": "u_alice", "filename": "mine.json"}
 

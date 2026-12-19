@@ -9,7 +9,8 @@ import json
 import os
 import sys
 
-ALL = {"auth", "injection", "network", "sandbox", "output", "audit", "approval"}
+LAYERS = ("auth", "injection", "network", "sandbox", "output", "audit", "approval")  # the one ordered list
+ALL = set(LAYERS)
 RUNTIME_FILE = os.environ.get("RUNTIME_FILE", "/run/steel/stack.json")
 _cache = {"key": None, "data": {}}
 

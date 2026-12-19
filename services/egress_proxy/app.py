@@ -12,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
 from common import audit, layers
+from common.http import NoRedirect
 
 ALLOW = {x.strip() for x in os.environ.get("EGRESS_ALLOW", "").split(",") if x.strip()}
 MAX_BYTES = 1048576
@@ -22,11 +23,6 @@ def allowed(url):
     u = urlparse(url)
     dest = f"{u.hostname}:{u.port or 80}"
     return dest, not layers.on("network") or (u.scheme == "http" and dest in ALLOW)
-
-
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
-        return None
 
 
 OPENER = urllib.request.build_opener(NoRedirect, urllib.request.ProxyHandler({}))  # never chain to another proxy

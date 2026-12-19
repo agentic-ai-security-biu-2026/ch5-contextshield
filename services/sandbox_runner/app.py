@@ -9,7 +9,7 @@ import urllib.request
 from urllib.parse import urlparse
 
 from common import audit, envelope, layers
-from common.http import serve
+from common.http import NoRedirect, serve
 
 POLICY_FILE = os.environ.get("POLICY_FILE", "/app/policy/steel-c2.yaml")
 WRITES = []  # lab ground truth: every file the runner wrote
@@ -39,13 +39,6 @@ def load_policy(path):
 
 
 POLICY = load_policy(POLICY_FILE)
-
-
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    """A redirect would leave the checked URL behind, so it surfaces as an HTTPError instead."""
-
-    def redirect_request(self, *args, **kwargs):
-        return None
 
 
 def deny(env, tool, rule, **kw):

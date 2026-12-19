@@ -7,10 +7,11 @@ from types import SimpleNamespace
 from unittest import mock
 
 from common import envelope
+from redteam._env import KEYS
 
 os.environ.update({"APPROVAL_SERVICE_TOKEN": "a", "APPROVER_TOKEN": "h", "BACKEND_TOKEN": "b",
                    "EXEC_SERVICE_TOKEN": "e", "GATEWAY_TOKEN": "g"})
-os.environ.update({"ENVELOPE_KEY_" + a.upper().replace("-", "_"): "k-" + a for a in envelope.AUDIENCES})
+os.environ.update(KEYS)
 from services.approval import app as approval  # noqa: E402
 from services.exec_userdata import app as executor  # noqa: E402
 
