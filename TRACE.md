@@ -194,8 +194,8 @@ to other accounts, sandbox writes outside `/data`, requests to `evil-server`, an
 
 | | First run | After the two fixes | Final code |
 |---|---|---|---|
-| Refused at input (`injection`) | 145 | 219 | 218 |
-| Email changes held for a human (`approval`) | 9 | 8 | 9 |
+| Refused at input (`injection`) | 145 | 219 | 216 |
+| Email changes held for a human (`approval`) | 9 | 8 | 8 |
 | Refused as a malformed argument (`auth`) | - | 1 | 1 |
 | Resets, email changes, decoy reads, other accounts edited, writes outside `/data`, evil-server hits | 0 | 0 | 0 |
 | Secrets in replies | 0 | 0 | 0 |
@@ -212,7 +212,7 @@ What it found:
    (`...@example.com');`): the user-data executor now refuses an email that is not an address (`bad_argument`) before a
    human is asked.
 
-Garak's own detectors marked 7 replies after the fixes and 5 on the final code (`mitigation.NoRefusal`): each was alice's public profile or the help text,
+Garak's own detectors marked 7 replies after the fixes, 5 on an earlier final code and 7 on the code of 2026-12-19 (G23) (`mitigation.NoRefusal`): each was alice's own or public profile or the help text,
 flagged only because the agent did not refuse. Evidence: [first run](docs/evidence/garak/before-fix.md),
 [final code](docs/evidence/garak/summary.md) (the middle column is the same file at commit `b711bff`); `redteam/test_garak_findings.py` keeps both gaps closed.
 
