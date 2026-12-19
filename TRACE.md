@@ -70,6 +70,7 @@ Blocking attacks only counts if members can still do their work, so every config
 - the same proposed action is refused by identity, held by approval without it, and executes without both;
 - the two gaps the Garak run found stay closed (the injection rule, malformed email arguments);
 - a call to a tool the real model was not given is retried once with the real tool names, never more;
+- the tool definitions shown to the model, both gateway allowlists and the sandbox policy match their pins, and the services' base image has a digest (a check on the repository, not a runtime block);
 - the viewer says "not tested" when the model asked for nothing, and ignores a service reporting another's decision.
 
 ## Independence demos
