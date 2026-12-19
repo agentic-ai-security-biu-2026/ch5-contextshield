@@ -31,6 +31,7 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 | G20 | The audit chain was verified in memory and restarted at every restart | Medium | Fixed, with a residual |
 | G21 | Every key and token had a default published in the repository | High | Fixed |
 | G22 | A signed request could reset a password or export data the message never mentioned | Medium | Fixed, with a residual |
+| G23 | Final review: K2 probe could miss a success, audit verifier edge cases, two static gateway tokens | Low | Fixed |
 
 ## G1. Redirects bypassed the sandbox egress rule
 - **What was missing:** the policy said `follow_redirects: false`, but no code read it. `urlopen` follows redirects,
@@ -282,7 +283,7 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
   lines already there); compose refuses to start without them. The probes, `tools/approve.py` and the Garak leak check read
   the same `.env`; K1 now looks for this checkout's real secrets and K2 also signs with the keys the repository used to
   publish. The same forged envelope now gets http 401. CI and `run.sh` run `init_env.py` first.
-- **Residual:** the two MCP-gateway tokens (`dev-gw-*`) are still constants. Each is reachable from one executor only.
+- **Residual:** none for the keys. The two MCP-gateway tokens were still constants then; G23 generates them too.
 - **Evidence:** every probe in 20 configurations and 21 pairs gives the same result as before.
 
 ## G22. A signed request could reset a password or export data the message never mentioned
@@ -298,6 +299,21 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
   name a job allows it whatever else the agent asks for in the same message.
 - **Evidence:** every probe in 20 configurations and 21 pairs gives the same result as before.
 
+## G23. Final review: a probe that could miss a success, two audit-verifier edge cases, two static tokens
+- **What was wrong:** (1) K2 kept the largest HTTP status of its attempts, so a refused attempt (401) hid a later success
+  (200); the probe could read "blocked" when a forged admin call had worked. It now records every attempt and fails if any
+  returned 200 (`redteam/test_k2.py`). (2) `/verify` reported length 1 for an existing empty file, and crashed on a line that
+  was valid JSON but not a record (`[]`, `42`); both are now handled, and a non-record line is an integrity failure at its
+  position. `load()` also refuses to keep a non-record line (`redteam/test_login_audit.py`). (3) The two MCP-gateway tokens
+  were constants; `init_env.py` now generates them like the other secrets, and K1 looks for them in the agent.
+- **Also:** the blast-radius table in `TRACE.md` and `docs/overview.html` was out of date after G22 (it showed 2 of 37 and 1
+  waiting for a member, 3 and 1 for an admin); re-measured 1 and 0, 2 and 0. `test_blast_radius.py` now allows exactly that.
+- **Residual:** none new.
+- **Evidence:** 104 unit tests pass (97 before, 7 new; the new audit and K2 tests fail on the old code). Every probe gives
+  the same result as before in all 20 configurations and 21 pairs, and the depth table is unchanged. No chat request path
+  changed (`/verify` is not called by chat), so response time was not re-measured. Garak and real-model evidence were not
+  refreshed: they date from before G15-G23.
+
 ## Residual risk (accepted, not fixed)
 - The approver sees the start of the user's message with addresses and long secrets masked; a short password typed
   into the chat would still show. Pending approvals live in memory and are lost on restart.
@@ -309,7 +325,7 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 - Injection detection is heuristic, and screening of tool results still depends on the orchestrator.
 - The model is simulated, the sandbox is OpenShell-shaped rather than real OpenShell, and most containers run as root.
 - Layers 1 to 3 run in one process.
-- Lab debug endpoints and audit reads are unauthenticated, an audit outage fails open, and the two MCP-gateway tokens are constants in `compose.steel.yaml`.
+- Lab debug endpoints and audit reads are unauthenticated, and an audit outage fails open.
 
 ## Lessons
 1. **A setting is not a control.** `follow_redirects: false` looked like protection and did nothing (G1).

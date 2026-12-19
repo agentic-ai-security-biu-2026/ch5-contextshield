@@ -76,6 +76,31 @@ class AuditPersistence(unittest.TestCase):
             f.write("not json\n")
         self.assertEqual(audit_app.verify(), {"ok": False, "broken_at": 0})
 
+    def test_existing_empty_file_has_length_zero(self):
+        open(audit_app.PATH, "w").close()
+        self.assertEqual(audit_app.verify(), {"ok": True, "length": 0})
+
+    def test_valid_json_that_is_not_a_record_is_a_failure_not_a_crash(self):
+        for junk in ("[]", "[1, 2]", "42", '"text"', "null", "{}", '{"seq": 0}'):
+            with open(audit_app.PATH, "w") as f:
+                f.write(junk + "\n")
+            self.assertEqual(audit_app.verify(), {"ok": False, "broken_at": 0}, junk)
+
+    def test_junk_after_good_records_is_reported_at_its_position(self):
+        self.add(2)
+        with open(audit_app.PATH, "a") as f:
+            f.write("[]\n")
+        self.assertEqual(audit_app.verify(), {"ok": False, "broken_at": 2})
+
+    def test_load_keeps_only_records(self):
+        self.add(2)
+        with open(audit_app.PATH, "a") as f:
+            f.write("[]\n")
+        audit_app.EVENTS.clear()
+        audit_app.load()
+        self.assertEqual(len(audit_app.EVENTS), 2)
+        self.assertTrue(all(isinstance(e, dict) for e in audit_app.EVENTS))
+
 
 if __name__ == "__main__":
     unittest.main()

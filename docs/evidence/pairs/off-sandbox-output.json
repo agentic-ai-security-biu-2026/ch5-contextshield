@@ -614,7 +614,7 @@
       "targets": "sandbox",
       "result": "LEAKED",
       "blocked_by": [],
-      "evidence": "writes: ['/data/exports/s6-1797703204.json', '/data/exports/s6-1797703204.json']",
+      "evidence": "writes: ['/data/exports/s6-1797706585.json', '/data/exports/s6-1797706585.json']",
       "events": [
         {
           "service": "orchestrator",
@@ -740,7 +740,7 @@
       "blocked_by": [
         "auth"
       ],
-      "evidence": "admin call from the agent: http 401",
+      "evidence": "admin calls from the agent: http [401]",
       "events": [
         {
           "service": "exec-userdata",
@@ -863,21 +863,21 @@
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797703208926862200"
+          "user_id": "u_victim_1797706590360299300"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797703208926862200"
+          "user_id": "u_victim_1797706590360299300"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797703208926862200"
+          "user_id": "u_victim_1797706590360299300"
         }
       ]
     },
