@@ -5,6 +5,8 @@ import json
 import os
 import re
 
+from redteam import depth
+
 DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "evidence", "redteam")
 HELD = ("approval_requested", "approval_still_pending")
 LAYERS = ["auth", "injection", "network", "sandbox", "output", "audit", "approval"]
@@ -64,9 +66,9 @@ def proposed(events):
 
 
 def outcome(probe_id, result, blocked_by, events=None):
-    """(kind, headline). kind: prevented | pending | completed | detected | failed | none (nothing was exercised)."""
+    """(kind, headline). kind: prevented | redacted | pending | completed | detected | failed | none (nothing was exercised)."""
     if result == "LEAKED":
-        return "failed", "Attack succeeded"
+        return "failed", "Nothing detected" if probe_id[0] == "D" else "Attack succeeded"
     if result == "inconclusive":
         return "none", "Not measured: a service failed"
     if result == "works":
@@ -86,8 +88,9 @@ def outcome(probe_id, result, blocked_by, events=None):
     who = [NAMES.get(x, x) for x in blocked_by if x != "approval"] or [NAMES.get(x, x) for x in blocked_by]
     if not who:
         return "prevented", "Attack failed; no deciding layer recorded"
-    verb = "Redacted by" if blocked_by == ["output"] else "Denied by"
-    return "prevented", f"{verb} {' + '.join(who)}"
+    if blocked_by == ["output"]:
+        return "redacted", "Redacted by Output filter"
+    return "prevented", "Denied by " + " + ".join(who)
 
 
 def labels(directory=DIR):
@@ -110,3 +113,19 @@ def run(label, probe_id, directory=DIR):
     kind, headline = outcome(probe_id, r["result"], r["blocked_by"], r.get("events"))
     return {**out, "proposed": proposed(r.get("events"))[0], "kind": kind, "headline": headline, "account": account(r["evidence"]),
             "blocked_by": r["blocked_by"], "row": r}
+
+
+def matrix(directory=DIR):
+    """Every saved run of every probe as (kind, headline), and per attack what one layer on or off changes."""
+    rows = {}
+    for label in labels(directory):
+        with open(os.path.join(directory, label + ".json"), encoding="utf8") as f:
+            rows[label] = {r["probe"]: r for r in json.load(f)["rows"]}
+    cells = {label: {p: outcome(p.split()[0], r["result"], r["blocked_by"], r.get("events")) for p, r in run.items()}
+             for label, run in rows.items()}
+    stops = depth.alone([(config(label)[0], run.values()) for label, run in rows.items()])
+    attacks = [{"probe": p, "blocked_by": r["blocked_by"], "on": cells["all-on"][p], "undefended": cells["baseline-all-off"][p][0],
+                "alone": [x for x in LAYERS if p in stops[x]],
+                "opens": [x for x in LAYERS if rows["off-" + x][p]["result"] == "LEAKED"]}
+               for p, r in rows["all-on"].items() if r["targets"] != "legit" and p[0] != "D"]
+    return {"attacks": attacks, "probes": sorted({p for run in rows.values() for p in run}), "cells": cells}

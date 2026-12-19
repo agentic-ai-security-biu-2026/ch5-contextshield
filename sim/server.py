@@ -276,18 +276,11 @@ def approve(approval_id, decision):
     return {"ok": code == 200}
 
 
-def matrix():  # the committed 20-configuration evidence, same files TRACE.md cites
-    ev = os.path.join(ROOT, "docs", "evidence", "redteam")
-    runs = [json.load(open(os.path.join(ev, f), encoding="utf8")) for f in sorted(os.listdir(ev)) if f.endswith(".json")]
-    return {"configs": [r["label"] for r in runs], "probes": [x["probe"] for x in runs[0]["rows"]],
-            "cells": {r["label"]: {x["probe"]: x["result"] for x in r["rows"]} for r in runs}}
-
-
 def compare(probe, a, b):
     known = evidence.labels()
     if a not in known or b not in known:
         return None
-    return {"probe": probe, "about": story.ABOUT.get(probe, ""), "labels": known,
+    return {"probe": probe, "about": story.ABOUT.get(probe, ""),
             "a": evidence.run(a, probe), "b": evidence.run(b, probe)}
 
 
@@ -340,7 +333,7 @@ class H(BaseHTTPRequestHandler):
             out = compare(q.get("probe", "I3"), q.get("a", "all-on"), q.get("b", "off-auth"))
             return self.send(200, out) if out else self.send(404, {"error": "No saved run with that name."})
         if path == "/api/matrix":
-            return self.send(200, matrix())
+            return self.send(200, evidence.matrix())
         if path == "/api/blast":  # its own process: the measurement patches os.environ and module globals
             r = subprocess.run([sys.executable, os.path.join(ROOT, "redteam", "blast_radius.py"), "--json"],
                                capture_output=True, text=True)
