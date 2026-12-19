@@ -26,6 +26,7 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 | G15 | A signed request could be used for something the member never asked for | High | Fixed, with a residual |
 | G16 | Tool answers gave the model other members' email addresses | Medium | Fixed |
 | G17 | `/scan` could frame a member, and `/login` ignored the quarantine | Medium | Fixed |
+| G18 | One envelope could open eight approval requests for the same action | Medium | Fixed, with a residual |
 
 ## G1. Redirects bypassed the sandbox egress rule
 - **What was missing:** the policy said `follow_redirects: false`, but no code read it. `urlopen` follows redirects,
@@ -230,6 +231,22 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 - **Fix:** the name is logged as `claimed_user`, as in G8, and `/login` refuses a quarantined address before checking
   the password (`redteam/test_provenance.py`).
 - **Trade-off:** one more call per login, and a shared address can be kept out of login for `BREAKER_SECONDS`.
+
+## G18. One envelope could open eight approval requests for the same action
+- **What was missing:** an approval was bound to every argument sent, including ones the action ignores. A password
+  reset with a different junk argument each time was a new request each time, and the junk names were shown to the human.
+- **How we found it:** asking how a hijacked orchestrator could wear the approver out (OWASP ASI09).
+- **Impact (shown offline, every layer on):** one envelope for "show my profile" opened 8 requests, its whole use budget.
+  An email in 4 letter cases opened 4, and so did an admin's target account in 4 spellings.
+- **Fix:** the approval service binds and shows only what the action uses, and ignores letter case and outer spaces in
+  the address and the account. Each of the three cases now opens 1 request. An action it does not know is still bound to
+  every argument (`redteam/test_approval.py`).
+- **Trade-off:** a new action that needs approval gets this only once its arguments are listed in the service. An
+  approval covers the same address in another letter case, and the human no longer sees that extra arguments were sent.
+  An admin's approval can be used up by a spelling of the account that does nothing; the right one then needs another.
+- **Still true:** each request that really differs still opens its own. An admin's message can open one for each word in it,
+  taken as an account name even if no such account exists, up to the envelope's 8 uses. A request can be made again once
+  the last one expired or was used. With `auth` off, the agent can also invent requesters, accounts and addresses.
 
 ## Residual risk (accepted, not fixed)
 - The approver sees the start of the user's message with addresses and long secrets masked; a short password typed
