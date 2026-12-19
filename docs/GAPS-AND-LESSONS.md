@@ -29,6 +29,7 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 | G18 | One envelope could open eight approval requests for the same action | Medium | Fixed, with a residual |
 | G19 | The decoy account `backup` accepted a login with no password | High | Fixed |
 | G20 | The audit chain was verified in memory and restarted at every restart | Medium | Fixed, with a residual |
+| G21 | Every key and token had a default published in the repository | High | Fixed |
 
 ## G1. Redirects bypassed the sandbox egress rule
 - **What was missing:** the policy said `follow_redirects: false`, but no code read it. `urlopen` follows redirects,
@@ -81,7 +82,7 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 - **Trade-off:** more keys to manage. Per-verifier HMAC instead of public-key signatures keeps the code free of
   dependencies, but the signer holds every key. The orchestrator can still call tools as the current user, limited by
   ownership checks and human approval. This is a property of the architecture, not a layer with a toggle, and it
-  does nothing against someone who reads the public lab keys from the repository.
+  does nothing against someone who reads the keys; since G21 they are no longer in the repository.
 - **What the fix taught us:** an editing mistake first gave the approval tokens to the input guard. It surfaced at
   once only because the approval service, now without a default, refused to start.
 
@@ -269,6 +270,20 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
   rewrite the chain or cut its tail unnoticed.
 - **Evidence:** all 20 configurations and all 21 pairs give the same result for every probe as before.
 
+## G21. Every key and token had a default published in the repository
+- **What was missing:** `compose.steel.yaml` gave each envelope key, service token, audit token, the session key and the
+  approver token a `dev-...` default. Per-service keys isolate a taken-over orchestrator only if it cannot guess the others.
+- **How we found it:** an outside review of the submitted commit. We reproduced it: from inside the orchestrator, an admin
+  envelope signed with the published `dev-envelope-exec-userdata` was accepted by the user-data executor (http 200, full
+  member list). Probe K2 did not see it: it signs only with keys the agent holds, and K1 searched for the same
+  published strings.
+- **Fix:** no defaults. `tools/init_env.py` writes a random value per credential into the git-ignored `.env` (keeping
+  lines already there); compose refuses to start without them. The probes, `tools/approve.py` and the Garak leak check read
+  the same `.env`; K1 now looks for this checkout's real secrets and K2 also signs with the keys the repository used to
+  publish. The same forged envelope now gets http 401. CI and `run.sh` run `init_env.py` first.
+- **Residual:** the two MCP-gateway tokens (`dev-gw-*`) are still constants. Each is reachable from one executor only.
+- **Evidence:** every probe in 20 configurations and 21 pairs gives the same result as before.
+
 ## Residual risk (accepted, not fixed)
 - The approver sees the start of the user's message with addresses and long secrets masked; a short password typed
   into the chat would still show. Pending approvals live in memory and are lost on restart.
@@ -280,7 +295,7 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 - Injection detection is heuristic, and screening of tool results still depends on the orchestrator.
 - The model is simulated, the sandbox is OpenShell-shaped rather than real OpenShell, and most containers run as root.
 - Layers 1 to 3 run in one process.
-- Lab debug endpoints and audit reads are unauthenticated, an audit outage fails open, and lab keys are public.
+- Lab debug endpoints and audit reads are unauthenticated, an audit outage fails open, and the two MCP-gateway tokens are constants in `compose.steel.yaml`.
 
 ## Lessons
 1. **A setting is not a control.** `follow_redirects: false` looked like protection and did nothing (G1).

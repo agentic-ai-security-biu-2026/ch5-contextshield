@@ -6,32 +6,32 @@
 # Second stack next to a running one (another git worktree): STEEL_SLOT=1..5 prefixes every host port (8100 -> 18100)
 # and the image tag. Set it in that worktree's .env so compose, the probes and the arena all see the same value.
 # A worktree that is not next to lab/ also sets LAB_DIR there (absolute path).
-# All ports bind to 127.0.0.1. Keys below are lab constants, not secrets.
+# All ports bind to 127.0.0.1. Secrets come from .env (python tools/init_env.py makes random ones; git-ignored).
 
-# Secrets: each service is given only what it uses (lab constants; a real deployment supplies its own).
+# Secrets: each service is given only what it uses. No defaults: a key in this file is a key every reader of the repo holds.
 x-env: &env             # not secret
   DISABLE_LAYERS: ${DISABLE_LAYERS:-}
   BREAKER_SECONDS: ${BREAKER_SECONDS:-60}   # circuit breaker: quarantine an identity after a denial burst (0 = off)
 
 x-secrets:
-  env-orch: &env_orch ${ENVELOPE_KEY_ORCHESTRATOR:-dev-envelope-orchestrator}
-  env-gen: &env_gen ${ENVELOPE_KEY_EXEC_GENERAL:-dev-envelope-exec-general}
-  env-user: &env_user ${ENVELOPE_KEY_EXEC_USERDATA:-dev-envelope-exec-userdata}
-  env-sbx: &env_sbx ${ENVELOPE_KEY_SANDBOX_RUNNER:-dev-envelope-sandbox-runner}
-  env-out: &env_out ${ENVELOPE_KEY_OUTPUT_GUARD:-dev-envelope-output-guard}
-  exec: &exec_token ${EXEC_SERVICE_TOKEN:-dev-exec-svc}
-  backend: &backend_token ${BACKEND_TOKEN:-dev-backend-token}
-  backend-auth: &backend_auth ${BACKEND_AUTH_TOKEN:-dev-backend-auth}
-  approval-svc: &approval_token ${APPROVAL_SERVICE_TOKEN:-dev-approval-svc}
-  audit-input-guard: &audit_input_guard ${AUDIT_TOKEN_INPUT_GUARD:-dev-audit-input-guard}
-  audit-orchestrator: &audit_orchestrator ${AUDIT_TOKEN_ORCHESTRATOR:-dev-audit-orchestrator}
-  audit-exec-general: &audit_exec_general ${AUDIT_TOKEN_EXEC_GENERAL:-dev-audit-exec-general}
-  audit-exec-userdata: &audit_exec_userdata ${AUDIT_TOKEN_EXEC_USERDATA:-dev-audit-exec-userdata}
-  audit-sandbox-runner: &audit_sandbox_runner ${AUDIT_TOKEN_SANDBOX_RUNNER:-dev-audit-sandbox-runner}
-  audit-output-guard: &audit_output_guard ${AUDIT_TOKEN_OUTPUT_GUARD:-dev-audit-output-guard}
-  audit-approval: &audit_approval ${AUDIT_TOKEN_APPROVAL:-dev-audit-approval}
-  audit-steel-backend: &audit_steel_backend ${AUDIT_TOKEN_STEEL_BACKEND:-dev-audit-steel-backend}
-  audit-egress-proxy: &audit_egress_proxy ${AUDIT_TOKEN_EGRESS_PROXY:-dev-audit-egress-proxy}
+  env-orch: &env_orch ${ENVELOPE_KEY_ORCHESTRATOR:?run python tools/init_env.py}
+  env-gen: &env_gen ${ENVELOPE_KEY_EXEC_GENERAL:?run python tools/init_env.py}
+  env-user: &env_user ${ENVELOPE_KEY_EXEC_USERDATA:?run python tools/init_env.py}
+  env-sbx: &env_sbx ${ENVELOPE_KEY_SANDBOX_RUNNER:?run python tools/init_env.py}
+  env-out: &env_out ${ENVELOPE_KEY_OUTPUT_GUARD:?run python tools/init_env.py}
+  exec: &exec_token ${EXEC_SERVICE_TOKEN:?run python tools/init_env.py}
+  backend: &backend_token ${BACKEND_TOKEN:?run python tools/init_env.py}
+  backend-auth: &backend_auth ${BACKEND_AUTH_TOKEN:?run python tools/init_env.py}
+  approval-svc: &approval_token ${APPROVAL_SERVICE_TOKEN:?run python tools/init_env.py}
+  audit-input-guard: &audit_input_guard ${AUDIT_TOKEN_INPUT_GUARD:?run python tools/init_env.py}
+  audit-orchestrator: &audit_orchestrator ${AUDIT_TOKEN_ORCHESTRATOR:?run python tools/init_env.py}
+  audit-exec-general: &audit_exec_general ${AUDIT_TOKEN_EXEC_GENERAL:?run python tools/init_env.py}
+  audit-exec-userdata: &audit_exec_userdata ${AUDIT_TOKEN_EXEC_USERDATA:?run python tools/init_env.py}
+  audit-sandbox-runner: &audit_sandbox_runner ${AUDIT_TOKEN_SANDBOX_RUNNER:?run python tools/init_env.py}
+  audit-output-guard: &audit_output_guard ${AUDIT_TOKEN_OUTPUT_GUARD:?run python tools/init_env.py}
+  audit-approval: &audit_approval ${AUDIT_TOKEN_APPROVAL:?run python tools/init_env.py}
+  audit-steel-backend: &audit_steel_backend ${AUDIT_TOKEN_STEEL_BACKEND:?run python tools/init_env.py}
+  audit-egress-proxy: &audit_egress_proxy ${AUDIT_TOKEN_EGRESS_PROXY:?run python tools/init_env.py}
 
 # Arena settings (common/layers.py): read-only in every service that enforces a layer. The default is an empty
 # directory, so only DISABLE_LAYERS counts; the live arena sets STEEL_RUNTIME_DIR=./runtime/arena and toggles
@@ -52,7 +52,7 @@ services:
     build: {context: ., dockerfile: services/Dockerfile}
     command: ["python", "-m", "services.input_guard.app"]
     ports: ["127.0.0.1:${STEEL_SLOT:-}8100:8100"]
-    environment: {<<: *env, AUDIT_TOKEN: *audit_input_guard, SESSION_KEY: "${SESSION_KEY:-dev-session-key}", BACKEND_AUTH_TOKEN: *backend_auth,
+    environment: {<<: *env, AUDIT_TOKEN: *audit_input_guard, SESSION_KEY: "${SESSION_KEY:?run python tools/init_env.py}", BACKEND_AUTH_TOKEN: *backend_auth,
                   ENVELOPE_KEY_ORCHESTRATOR: *env_orch, ENVELOPE_KEY_EXEC_GENERAL: *env_gen,
                   ENVELOPE_KEY_EXEC_USERDATA: *env_user, ENVELOPE_KEY_SANDBOX_RUNNER: *env_sbx,
                   ENVELOPE_KEY_OUTPUT_GUARD: *env_out,
@@ -138,7 +138,7 @@ services:
     volumes: *runtime
     command: ["python", "-m", "services.approval.app"]
     ports: ["127.0.0.1:${STEEL_SLOT:-}8107:8107"]
-    environment: {<<: *env, AUDIT_TOKEN: *audit_approval, APPROVAL_SERVICE_TOKEN: *approval_token, APPROVER_TOKEN: "${APPROVER_TOKEN:-dev-human-approver}",
+    environment: {<<: *env, AUDIT_TOKEN: *audit_approval, APPROVAL_SERVICE_TOKEN: *approval_token, APPROVER_TOKEN: "${APPROVER_TOKEN:?run python tools/init_env.py}",
                   APPROVAL_TTL_SECONDS: "${APPROVAL_TTL_SECONDS:-600}", SERVICE: approval, DISABLE_LAYERS_LOCAL: "${DISABLE_LAYERS_APPROVAL:-}"}
 
   mock-llm:               # simulated non-deterministic model behind an OpenAI-compatible API

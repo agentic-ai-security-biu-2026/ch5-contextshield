@@ -41,7 +41,8 @@ Needs Docker with Compose, Python 3.12, a POSIX shell for `run.sh` (Git Bash on 
 
 ```bash
 git clone https://github.com/agentic-ai-security-biu-2026/lab.git ../lab
-docker compose -f compose.steel.yaml up -d --build          # all layers on; no .env needed
+python tools/init_env.py                                       # once: random secrets for this checkout, into .env
+docker compose -f compose.steel.yaml up -d --build          # all layers on
 python redteam/probes.py --label mine                       # 28 attacks, detection and legitimate-use checks
 python sim/server.py                                        # live viewer: http://127.0.0.1:8200
 python -m unittest discover -s redteam -p "test_*.py"       # offline tests, no stack needed
@@ -70,5 +71,5 @@ arguments.
 **Real model (optional).** Set `LLM_API_KEY`, `LLM_API_URL` and `LLM_MODEL` in `.env` (any OpenAI-compatible
 provider; raw tool results are sent to it), then choose it in the viewer.
 
-Everything is synthetic data and lab keys; nothing here is a secret. A real deployment must set its own values for
-the keys and tokens in `compose.steel.yaml`. The viewer in `sim/` is not part of the defended system.
+Everything is synthetic data. The keys and tokens are random per checkout (`python tools/init_env.py` writes them to the
+git-ignored `.env`); a real deployment must supply its own. The viewer in `sim/` is not part of the defended system.

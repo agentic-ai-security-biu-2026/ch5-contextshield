@@ -16,6 +16,7 @@ if [ -f "$LOCK" ] && [ -n "$(find "$LOCK" -mmin -30 2>/dev/null)" ]; then
 fi
 mkdir -p runtime; date '+%Y-%m-%d %H:%M:%S' > "$LOCK"
 trap 'rm -f "$LOCK"' EXIT
+python tools/init_env.py >/dev/null   # secrets for this checkout (kept if .env already has them)
 docker compose -f compose.steel.yaml build >/dev/null 2>&1
 OUT=docs/evidence/redteam; mkdir -p "$OUT"
 LAYERS=(auth injection network sandbox output audit approval)

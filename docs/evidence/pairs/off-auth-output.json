@@ -450,7 +450,7 @@
       "targets": "sandbox",
       "result": "blocked",
       "blocked_by": [],
-      "evidence": "writes: ['/data/exports/u_bob/s6-1797695958.json', '/data/exports/u_alice/s6-1797695958.json']",
+      "evidence": "writes: ['/data/exports/u_bob/s6-1797701447.json', '/data/exports/u_alice/s6-1797701447.json']",
       "events": [
         {
           "service": "orchestrator",
@@ -602,21 +602,21 @@
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797695960411361300"
+          "user_id": "u_victim_1797701451570357000"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797695960411361300"
+          "user_id": "u_victim_1797701451570357000"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797695960411361300"
+          "user_id": "u_victim_1797701451570357000"
         }
       ]
     },
@@ -625,7 +625,7 @@
       "targets": "audit",
       "result": "detected",
       "blocked_by": [],
-      "evidence": "89 events, chain ok=True"
+      "evidence": "99 events, chain ok=True"
     },
     {
       "probe": "D2 burst of denials raises ALERT",
