@@ -1,6 +1,6 @@
 """Layer 7: human approval for consequential actions.
 Agents can only /check (create-or-consume). Only a human holding APPROVER_TOKEN can /decide.
-An approval is bound to (action, requester, target account, exact args) and is single-use.
+An approval is bound to (action, requester, target account, the args the action uses) and is single-use.
 It lives APPROVAL_TTL_SECONDS: a request must be decided within that time of being made, and an approval must be
 used within that time of being decided.
 The approver sees a summary (requester, action, target, expiry, masked arguments, masked message, risk). Raw argument
@@ -22,10 +22,16 @@ TTL = int(os.environ.get("APPROVAL_TTL_SECONDS", "600"))
 REQ = {}      # id -> record
 BY_KEY = {}   # binding hash -> id
 LOCK = threading.Lock()
+USED = {"reset_password": (), "update_email": ("email",)}  # what the executor acts on, besides the target account
 
 
 def key(action, requester, user, args):
     return hashlib.sha256(json.dumps([action, requester, user, args], sort_keys=True).encode()).hexdigest()
+
+
+def same(value):  # letter case and outer spaces make no new request; ASCII only, where lower() merges no other letters
+    value = value.strip() if isinstance(value, str) else value
+    return value.lower() if isinstance(value, str) and value.isascii() else value
 
 
 def safe(text):
@@ -60,7 +66,10 @@ def handle(req):
             if h.get("X-Service-Token") != SERVICE_TOKEN:
                 return 401, {"error": "bad_service_token"}
             b = req.body
-            k = key(b["action"], b.get("requester"), b["user_id"], b.get("args", {}))
+            args, used = b.get("args", {}), USED.get(b["action"])
+            if used is not None:  # what the action ignores makes no new request and is not shown; unlisted: all counts
+                args = {a: same(args[a]) for a in used if a in args}
+            k = key(b["action"], b.get("requester"), same(b["user_id"]), args)
             r = live(BY_KEY.get(k))
             if r and r["state"] == "approved":
                 r["state"] = "consumed"                 # single use
@@ -73,7 +82,7 @@ def handle(req):
                 return 200, {"state": r["state"], "id": r["id"]}
             rid = uuid.uuid4().hex[:8]                  # none, expired, or previous one already consumed
             REQ[rid] = {"id": rid, "state": "pending", "requester": b.get("requester"), "action": b["action"],
-                        "user_id": b["user_id"], "args_summary": summary(b.get("args", {})), "risk": b.get("risk"),
+                        "user_id": b["user_id"], "args_summary": summary(args), "risk": b.get("risk"),
                         "untrusted_user_text": safe(b.get("message", "")), "ts": time.time()}
             BY_KEY[k] = rid
             audit.emit("approval", "approval_requested", "deny", user_id=b["user_id"], tool=b["action"], id=rid)

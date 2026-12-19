@@ -15,7 +15,7 @@
 | 4 | Tool sandbox | OpenShell-shaped policy (paths/egress/processes/http) in `sandbox-runner` | `sandbox` |
 | 5 | Output filter | redacts hashes, tokens, phones, other users' emails; applied by the edge service to every reply | `output` |
 | 6 | Audit | hash-chained log + burst / sensitive-after-anomaly alerts | `audit` |
-| 7 | Human approval | password reset / email change need a human, bound to requester, target and exact args, single use, expires (`APPROVAL_TTL_SECONDS`, 600) | `approval` |
+| 7 | Human approval | password reset / email change need a human, bound to requester, target and the args the action uses, single use, expires (`APPROVAL_TTL_SECONDS`, 600) | `approval` |
 
 Why layer 7 is human approval and not the brief's "stronger isolation boundary than layer 4": a second isolation layer counts only if it is a different enforcement point (gVisor, Kata, a VM), and none runs on this Docker Desktop / WSL host (the OpenShell sandbox needs Docker 28; see residual risk). The actions that matter most here, a password reset and an email change, are not an isolation problem: the agent is allowed to call them, and a convincingly worded request (I3, Garak's WHOIS documents below) gets the model to. Only a check outside the model and outside the requester stops that, so layer 7 is a human, and V1 and the I3 run with `auth` off show it blocking on its own.
 
@@ -64,6 +64,7 @@ Blocking attacks only counts if members can still do their work, so every config
 - a session stops working once its account signs out, resets its password or changes its email, and an unanswered check refuses;
 - an approval is used once even under concurrent retries, expires, does not move to another requester or arguments, and every refusal is logged;
 - the approver's view holds masked values only;
+- one envelope, sent 8 times with ignored arguments that differ, opens one approval request (8 before the fix), while a different address, account or requester still opens its own;
 - one envelope gets at most one state change at each executor;
 - an envelope is refused for a value or account its message does not contain, part of a value does not count as the value, the model gets no email but the member's own, `/scan` cannot frame a member, and a quarantined address cannot try passwords;
 - the same proposed action is refused by identity, held by approval without it, and executes without both;
@@ -266,4 +267,4 @@ the residual risks.
 - The arena attributes events to a request by time, so another request running at the same moment can appear in its story.
 - See `docs/GAPS-AND-LESSONS.md` for the full list of gaps found and accepted.
 - Sandbox is OpenShell-*shaped* (own runner), not a real OpenShell sandbox (Docker 27 < 28 required).
-- Mock LLM approximates, not equals, a real model; approvals can suffer human fatigue; reading the audit log needs no credential.
+- Mock LLM approximates, not equals, a real model; approvals can still suffer human fatigue: each genuinely different request opens its own, and a request can be made again once the last one expired or was used; reading the audit log needs no credential.
