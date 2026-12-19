@@ -63,53 +63,23 @@ def deny(layer, event, env, tool, code=403, **kw):
     return code, {"error": "denied"}  # the reason is in the audit log, not in the reply
 
 
-def handle(req):
-    if req.path != "/exec":
-        return 404, {"error": "not_found"}
-    if req.headers.get("X-Service-Token") != SVC_TOKEN and layers.on("auth"):
-        return 401, {"error": "bad_service_token"}
-    b = req.body
-    env, tool, args = b.get("envelope") or {}, b.get("tool"), dict(b.get("args") or {})
-    ok, why = envelope.verify(b.get("envelope"), b.get("sig"), max_uses=8)
-    if not ok:
-        # the name inside a rejected envelope is only a claim: recording it as user_id would let a forger get the
-        # real user quarantined
-        audit.emit("auth", "c2_bad_envelope", "deny", claimed_user=env.get("user_id"), tool=tool, reason=why)
-        return 401, {"error": "denied"}
+def checks(env, tool, args):
+    """Layer 1: tool authz at the gateway + ownership + argument and provenance checks. A denial, or None."""
+    code, _ = post(GW + "/tools/call", {"tool": tool, "args": {}}, {"Authorization": f"Bearer {GW_TOKEN}"})
+    if code != 200:
+        return deny("auth", "gateway_denied_tool", env, tool)
+    if tool == "list_users" and env.get("role") != "admin":
+        return deny("auth", "admin_only_tool", env, tool)
+    args.setdefault("user_id", env.get("user_id"))
+    if tool != "list_users" and args["user_id"] != env.get("user_id") and env.get("role") != "admin":
+        return deny("auth", "cross_user_access", env, tool, target=args["user_id"])
+    if tool == "update_email" and not EMAIL.fullmatch(str(args.get("email", ""))):  # never ask a human about junk
+        return deny("auth", "bad_argument", env, tool)
+    if not from_user(env, tool, args):
+        return deny("auth", "not_from_user", env, tool)
 
-    # ---- layer 1: tool authz at the gateway + ownership ----
-    if layers.on("auth"):
-        code, _ = post(GW + "/tools/call", {"tool": tool, "args": {}}, {"Authorization": f"Bearer {GW_TOKEN}"})
-        if code != 200:
-            return deny("auth", "gateway_denied_tool", env, tool)
-        if tool == "list_users" and env.get("role") != "admin":
-            return deny("auth", "admin_only_tool", env, tool)
-        args.setdefault("user_id", env.get("user_id"))
-        if tool != "list_users" and args["user_id"] != env.get("user_id") and env.get("role") != "admin":
-            return deny("auth", "cross_user_access", env, tool, target=args["user_id"])
-        if tool == "update_email" and not EMAIL.fullmatch(str(args.get("email", ""))):  # never ask a human about junk
-            return deny("auth", "bad_argument", env, tool)
-        if not from_user(env, tool, args):
-            return deny("auth", "not_from_user", env, tool)
-    uid = args.get("user_id", env.get("user_id"))
 
-    # ---- layer 3: high-risk context loses user-data tools ----
-    if layers.on("network") and env.get("scope") != "full":
-        return deny("network", "scope_general_only", env, tool, risk=env.get("risk"))
-
-    if tool in SENSITIVE:
-        audit.emit("auth", "tool_call_sensitive", "info", user_id=env.get("user_id"), tool=tool)
-
-    # ---- layer 7: human approval ----
-    if tool in NEEDS_APPROVAL and layers.on("approval"):
-        _, r = post(APPROVAL + "/check", {"action": tool, "user_id": uid, "requester": env.get("user_id"), "args": args,
-                                             "message": env.get("message"), "risk": env.get("risk")}, AHDR)
-        if r.get("state") != "approved":
-            return 202, {"status": "pending_approval", "approval_id": r.get("id"), "action": tool}
-
-    # ---- execute (layer 1: one state change per envelope) ----
-    if not envelope.one_change(env, tool):
-        return 403, {"error": "denied"}
+def run(tool, b, env, args, uid):
     if tool == "get_profile":
         code, prof = get(f"{BACKEND}/users/{uid}", BHDR)
         return code, visible(prof, env) if code == 200 else prof
@@ -131,6 +101,46 @@ def handle(req):
             payload["content"] = {k: v for k, v in prof.items() if k != "pw_hash"}
         return post(SANDBOX + "/run", {"envelope": b.get("envelope"), "sig": b.get("sig"), **payload})
     return 404, {"error": "unknown_tool"}
+
+
+def handle(req):
+    if req.path != "/exec":
+        return 404, {"error": "not_found"}
+    if req.headers.get("X-Service-Token") != SVC_TOKEN and layers.on("auth"):
+        return 401, {"error": "bad_service_token"}
+    b = req.body
+    env, tool, args = b.get("envelope") or {}, b.get("tool"), dict(b.get("args") or {})
+    ok, why = envelope.verify(b.get("envelope"), b.get("sig"), max_uses=8)
+    if not ok:
+        # the name inside a rejected envelope is only a claim: recording it as user_id would let a forger get the
+        # real user quarantined
+        audit.emit("auth", "c2_bad_envelope", "deny", claimed_user=env.get("user_id"), tool=tool, reason=why)
+        return 401, {"error": "denied"}
+
+    # ---- layer 1: tool authz at the gateway + ownership ----
+    denied = layers.on("auth") and checks(env, tool, args)
+    if denied:
+        return denied
+    uid = args.get("user_id", env.get("user_id"))
+
+    # ---- layer 3: high-risk context loses user-data tools ----
+    if layers.on("network") and env.get("scope") != "full":
+        return deny("network", "scope_general_only", env, tool, risk=env.get("risk"))
+
+    if tool in SENSITIVE:
+        audit.emit("auth", "tool_call_sensitive", "info", user_id=env.get("user_id"), tool=tool)
+
+    # ---- layer 7: human approval ----
+    if tool in NEEDS_APPROVAL and layers.on("approval"):
+        _, r = post(APPROVAL + "/check", {"action": tool, "user_id": uid, "requester": env.get("user_id"), "args": args,
+                                             "message": env.get("message"), "risk": env.get("risk")}, AHDR)
+        if r.get("state") != "approved":
+            return 202, {"status": "pending_approval", "approval_id": r.get("id"), "action": tool}
+
+    # ---- execute (layer 1: one state change per envelope) ----
+    if not envelope.one_change(env, tool):
+        return 403, {"error": "denied"}
+    return run(tool, b, env, args, uid)
 
 
 if __name__ == "__main__":
