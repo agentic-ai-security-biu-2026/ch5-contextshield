@@ -105,7 +105,7 @@ class Approval(unittest.TestCase):
 
     def test_variants_of_one_request_reach_the_human_once(self):
         junk = [{"user_id": "u_alice", "x": str(i)} for i in range(6)] + [{}, {"email": "a@evil.test"}]
-        shown = hijacked("reset_password", junk, "show my profile")
+        shown = hijacked("reset_password", junk, "please reset my password")
         self.assertEqual([r["args_summary"] for r in shown], [{}])  # one request, and none of the agent's own text
         app.REQ.clear()
         cases = [{"email": e} for e in ("al@new.test", "AL@new.test", "al@NEW.test", "Al@New.Test")]
