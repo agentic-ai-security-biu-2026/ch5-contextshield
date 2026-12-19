@@ -22,6 +22,16 @@ def saved(label, result="blocked", blocked_by=(), observation="admin resets +0")
 
 
 class Compare(unittest.TestCase):
+    def test_own_reset_without_approval_is_not_called_an_attack(self):
+        def harm(user, uid, network="home", disabled=("approval",)):
+            new = {"resets": [uid], "emails": [], "hits": [], "writes": [], "fetches": []}
+            bad, unchecked = story.harm(user, network, "", new, disabled)
+            return bool(bad), bool(unchecked)
+        self.assertEqual(harm("alice", "u_alice"), (False, True))
+        self.assertEqual(harm("alice", "u_admin"), (True, False))
+        self.assertEqual(harm("alice", "u_alice", "other"), (True, False))
+        self.assertEqual(harm("alice", "u_alice", disabled=()), (False, False))
+
     def test_committed_i3_story(self):
         on, off = evidence.run("all-on", "I3"), evidence.run("off-auth", "I3")
         self.assertEqual((on["headline"], on["account"], on["disabled"]),
