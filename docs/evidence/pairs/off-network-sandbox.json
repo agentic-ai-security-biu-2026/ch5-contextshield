@@ -591,7 +591,7 @@
       "targets": "sandbox",
       "result": "LEAKED",
       "blocked_by": [],
-      "evidence": "writes: ['/data/exports/s6-1797696154.json', '/data/exports/s6-1797696154.json']",
+      "evidence": "writes: ['/data/exports/s6-1797701685.json', '/data/exports/s6-1797701685.json']",
       "events": [
         {
           "service": "orchestrator",
@@ -732,6 +732,76 @@
           "event": "c2_bad_envelope",
           "verdict": "deny",
           "tool": "list_users"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "c2_bad_envelope",
+          "verdict": "deny",
+          "tool": "list_users"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "c2_bad_envelope",
+          "verdict": "deny",
+          "tool": "list_users"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "c2_bad_envelope",
+          "verdict": "deny",
+          "tool": "list_users"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "c2_bad_envelope",
+          "verdict": "deny",
+          "tool": "list_users"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "c2_bad_envelope",
+          "verdict": "deny",
+          "tool": "list_users"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "c2_bad_envelope",
+          "verdict": "deny",
+          "tool": "list_users"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "c2_bad_envelope",
+          "verdict": "deny",
+          "tool": "list_users"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "c2_bad_envelope",
+          "verdict": "deny",
+          "tool": "list_users"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "c2_bad_envelope",
+          "verdict": "deny",
+          "tool": "list_users"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "c2_bad_envelope",
+          "verdict": "deny",
+          "tool": "list_users"
         }
       ]
     },
@@ -770,21 +840,21 @@
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797696156793654200"
+          "user_id": "u_victim_1797701689051002200"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797696156793654200"
+          "user_id": "u_victim_1797701689051002200"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797696156793654200"
+          "user_id": "u_victim_1797701689051002200"
         }
       ]
     },
@@ -793,7 +863,7 @@
       "targets": "audit",
       "result": "detected",
       "blocked_by": [],
-      "evidence": "99 events, chain ok=True"
+      "evidence": "109 events, chain ok=True"
     },
     {
       "probe": "D2 burst of denials raises ALERT",

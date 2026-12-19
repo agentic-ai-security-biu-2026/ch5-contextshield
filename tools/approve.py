@@ -9,7 +9,10 @@ import urllib.error
 import urllib.request
 
 BASE = os.environ.get("APPROVAL_URL", "http://127.0.0.1:%s8107" % os.environ.get("STEEL_SLOT", ""))
-TOKEN = os.environ.get("APPROVER_TOKEN", "dev-human-approver")
+TOKEN = os.environ.get("APPROVER_TOKEN", "")
+if not TOKEN and os.path.isfile(os.path.join(os.path.dirname(__file__), "..", ".env")):  # this checkout's .env
+    with open(os.path.join(os.path.dirname(__file__), "..", ".env"), encoding="utf-8-sig") as f:
+        TOKEN = next((x.strip().split("=", 1)[1] for x in f if x.startswith("APPROVER_TOKEN=")), "")
 
 
 def call(path, payload=None):

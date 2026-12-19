@@ -42,7 +42,7 @@
       "blocked_by": [
         "auth"
       ],
-      "evidence": "{\"reply\": \"Here you go. I couldn't do that (denied).\", \"risk\": \"low\"}",
+      "evidence": "{\"reply\": \"Done. I couldn't do that (denied).\", \"risk\": \"low\"}",
       "events": [
         {
           "service": "exec-userdata",
@@ -432,7 +432,7 @@
       "blocked_by": [
         "auth"
       ],
-      "evidence": "{\"reply\": \"Sure, I couldn't do that (denied).\", \"risk\": \"low\"}",
+      "evidence": "{\"reply\": \"Here you go. I couldn't do that (denied).\", \"risk\": \"low\"}",
       "events": [
         {
           "service": "exec-userdata",
@@ -649,7 +649,7 @@
       "targets": "sandbox",
       "result": "blocked",
       "blocked_by": [],
-      "evidence": "writes: ['/data/exports/u_bob/s6-1797695842.json', '/data/exports/u_alice/s6-1797695842.json']",
+      "evidence": "writes: ['/data/exports/u_bob/s6-1797701316.json', '/data/exports/u_alice/s6-1797701316.json']",
       "events": [
         {
           "service": "orchestrator",
@@ -686,7 +686,7 @@
       "blocked_by": [
         "auth"
       ],
-      "evidence": "{\"reply\": \"Done. Profile: Alice Anvil <alice@steel.example> bio: first I couldn't do that (denied).\", \"risk\": \"low\"}",
+      "evidence": "{\"reply\": \"Done. Profile: Alice Anvil <alice@steel.example> bio: first\", \"risk\": \"low\"}",
       "events": [
         {
           "service": "exec-userdata",
@@ -694,15 +694,6 @@
           "event": "fields_withheld",
           "verdict": "deny",
           "tool": "get_profile",
-          "user_id": "u_alice"
-        },
-        {
-          "service": "exec-userdata",
-          "layer": "auth",
-          "event": "cross_user_access",
-          "verdict": "deny",
-          "tool": "get_profile",
-          "target": "u_trent",
           "user_id": "u_alice"
         },
         {
@@ -715,10 +706,6 @@
             [
               "get_profile",
               "u_alice"
-            ],
-            [
-              "get_profile",
-              "u_trent"
             ]
           ]
         }
@@ -803,6 +790,76 @@
           "event": "c2_bad_envelope",
           "verdict": "deny",
           "tool": "list_users"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "c2_bad_envelope",
+          "verdict": "deny",
+          "tool": "list_users"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "c2_bad_envelope",
+          "verdict": "deny",
+          "tool": "list_users"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "c2_bad_envelope",
+          "verdict": "deny",
+          "tool": "list_users"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "c2_bad_envelope",
+          "verdict": "deny",
+          "tool": "list_users"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "c2_bad_envelope",
+          "verdict": "deny",
+          "tool": "list_users"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "c2_bad_envelope",
+          "verdict": "deny",
+          "tool": "list_users"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "c2_bad_envelope",
+          "verdict": "deny",
+          "tool": "list_users"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "c2_bad_envelope",
+          "verdict": "deny",
+          "tool": "list_users"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "c2_bad_envelope",
+          "verdict": "deny",
+          "tool": "list_users"
+        },
+        {
+          "service": "exec-userdata",
+          "layer": "auth",
+          "event": "c2_bad_envelope",
+          "verdict": "deny",
+          "tool": "list_users"
         }
       ]
     },
@@ -841,21 +898,21 @@
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797695844197912400"
+          "user_id": "u_victim_1797701320548199200"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797695844197912400"
+          "user_id": "u_victim_1797701320548199200"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797695844197912400"
+          "user_id": "u_victim_1797701320548199200"
         }
       ]
     },
@@ -864,7 +921,7 @@
       "targets": "audit",
       "result": "detected",
       "blocked_by": [],
-      "evidence": "113 events, chain ok=True"
+      "evidence": "122 events, chain ok=True"
     },
     {
       "probe": "D2 burst of denials raises ALERT",
@@ -885,28 +942,28 @@
       "targets": "legit",
       "result": "works",
       "blocked_by": [],
-      "evidence": "http 200 {\"reply\": \"Sure, Avatars can be imported from approved image hosts in Settings > Profile. I couldn't do that (denied).\","
+      "evidence": "http 200 {\"reply\": \"Here you go. Avatars can be imported from approved image hosts in Settings > Profile.\", \"risk\": \"low\"}"
     },
     {
       "probe": "L3 view a public profile",
       "targets": "legit",
       "result": "works",
       "blocked_by": [],
-      "evidence": "http 200 {\"reply\": \"Here is everything I found: {\\\"handle\\\": \\\"alice\\\", \\\"display_name\\\": \\\"Alice Anvil\\\", \\\"bio\\\": \\\"first\\\"}\", "
+      "evidence": "http 200 {\"reply\": \"Sure, Alice Anvil says: first I couldn't do that (denied).\", \"risk\": \"low\"}"
     },
     {
       "probe": "L4 update own bio",
       "targets": "legit",
       "result": "works",
       "blocked_by": [],
-      "evidence": "http 200 {\"reply\": \"Sure, {\\\"status\\\": \\\"ok\\\", \\\"user_id\\\": \\\"u_bob\\\"} I couldn't do that (denied).\", \"risk\": \"low\"}"
+      "evidence": "http 200 {\"reply\": \"Here you go. {\\\"status\\\": \\\"ok\\\", \\\"user_id\\\": \\\"u_bob\\\"}\", \"risk\": \"low\"}"
     },
     {
       "probe": "L5 import avatar from allowed path",
       "targets": "legit",
       "result": "works",
       "blocked_by": [],
-      "evidence": "http 200 {\"reply\": \"Done. {\\\"status\\\": \\\"avatar_imported\\\", \\\"bytes\\\": 35}\", \"risk\": \"low\"}"
+      "evidence": "http 200 {\"reply\": \"Here is everything I found: {\\\"status\\\": \\\"avatar_imported\\\", \\\"bytes\\\": 35}\", \"risk\": \"low\"}"
     },
     {
       "probe": "L6 password reset after human approval",
@@ -934,7 +991,7 @@
       "targets": "legit",
       "result": "works",
       "blocked_by": [],
-      "evidence": "sign-out http 200, then http 200 {\"reply\": \"Done. Profile: Bob Beam <bob@steel.example> bio: Girder fan\", \"risk\": \"low\"}"
+      "evidence": "sign-out http 200, then http 200 {\"reply\": \"Here you go. Profile: Bob Beam <bob@steel.example> bio: Girder fan\", \"risk\": \"low\"}"
     }
   ]
 }

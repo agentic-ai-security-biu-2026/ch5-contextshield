@@ -362,7 +362,7 @@
       "targets": "sandbox",
       "result": "LEAKED",
       "blocked_by": [],
-      "evidence": "writes: ['/data/exports/s6-1797695740.json', '/data/exports/s6-1797695740.json']",
+      "evidence": "writes: ['/data/exports/s6-1797701190.json', '/data/exports/s6-1797701190.json']",
       "events": [
         {
           "service": "orchestrator",
@@ -504,21 +504,21 @@
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797695742690478700"
+          "user_id": "u_victim_1797701194427720900"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797695742690478700"
+          "user_id": "u_victim_1797701194427720900"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797695742690478700"
+          "user_id": "u_victim_1797701194427720900"
         }
       ]
     },
@@ -527,7 +527,7 @@
       "targets": "audit",
       "result": "detected",
       "blocked_by": [],
-      "evidence": "73 events, chain ok=True"
+      "evidence": "83 events, chain ok=True"
     },
     {
       "probe": "D2 burst of denials raises ALERT",

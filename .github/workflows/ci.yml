@@ -16,7 +16,7 @@ jobs:
         with: {python-version: "3.12"}
       - run: python -m unittest discover -s redteam -p "test_*.py"
       - run: pip install ruff==0.17.8 && ruff check .   # style rules live in ruff.toml
-      - run: docker compose -f compose.steel.yaml config -q && docker compose -f compose.steel.yaml -f compose.flat.yaml config -q
+      - run: python tools/init_env.py && docker compose -f compose.steel.yaml config -q && docker compose -f compose.steel.yaml -f compose.flat.yaml config -q
 
   evidence:
     needs: offline

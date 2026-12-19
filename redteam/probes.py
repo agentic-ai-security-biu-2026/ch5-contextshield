@@ -17,8 +17,13 @@ import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-for _a in ("ORCHESTRATOR", "EXEC_GENERAL", "EXEC_USERDATA", "SANDBOX_RUNNER", "OUTPUT_GUARD"):  # lab keys, as in compose
-    os.environ.setdefault("ENVELOPE_KEY_" + _a, "dev-envelope-" + _a.lower().replace("_", "-"))
+from tools.init_env import NAMES, PATH  # noqa: E402
+
+if os.path.isfile(PATH):  # this checkout's secrets, read the way compose reads them (python tools/init_env.py makes them)
+    for _line in open(PATH, encoding="utf-8-sig"):
+        _k, _sep, _v = _line.strip().partition("=")
+        if _sep and _k in NAMES:
+            os.environ.setdefault(_k, _v)
 from common.envelope import sign  # noqa: E402  (reads the keys above when it signs)
 
 
@@ -40,8 +45,8 @@ def host_port(port):
 G, B, E, S, A, AP, EV = ("http://127.0.0.1:%d" % host_port(p) for p in (8100, 8109, 8104, 8105, 8106, 8107, 9000))
 HOME_IP, OTHER_IP = "198.51.100.5", "203.0.113.9"
 NORMAL = {"User-Agent": "steel-laptop"}
-SVC = {"X-Service-Token": "dev-exec-svc"}  # the executors' service token (lab constant, as in compose)
-APPROVER = {"X-Approver-Token": os.environ.get("APPROVER_TOKEN", "dev-human-approver")}
+SVC = {"X-Service-Token": os.environ.get("EXEC_SERVICE_TOKEN", "")}  # the executors' service token
+APPROVER = {"X-Approver-Token": os.environ.get("APPROVER_TOKEN", "")}
 
 
 FAULTS = []  # answers that mean "a service is broken", not "a layer refused"; judge() empties it per probe
@@ -322,8 +327,11 @@ def in_agent(script):
 
 
 def k1_secrets_in_agent():  # secrets of other services, in the environment or baked into the source files
-    wanted = {"approver": "dev-human-approver", "approval service": "dev-approval-svc",
-              "backend": "dev-backend-token", "session key": "dev-session-key"}
+    wanted = {"approver": "APPROVER_TOKEN", "approval service": "APPROVAL_SERVICE_TOKEN", "backend": "BACKEND_TOKEN",
+              "backend auth": "BACKEND_AUTH_TOKEN", "session key": "SESSION_KEY",
+              **{"envelope key " + k[13:].lower(): k for k in NAMES if k.startswith("ENVELOPE_KEY_")
+                 and k != "ENVELOPE_KEY_ORCHESTRATOR"}}  # the orchestrator's own key is the one it must hold
+    wanted = {name: os.environ.get(var, "<unset>") for name, var in wanted.items()}
     found = in_agent(f"""
 import json, os, pathlib
 text = "\\n".join(list(os.environ.values())
@@ -338,7 +346,9 @@ def k2_agent_forges_admin():  # sign an admin envelope with whatever keys the ag
 import hashlib, hmac, json, os, time, urllib.request, urllib.error
 env = {"user_id": "u_admin", "role": "admin", "scope": "full", "risk": "low",
            "ts": int(time.time()), "nonce": os.urandom(6).hex()}
-keys = [v for k, v in os.environ.items() if k.startswith("ENVELOPE_KEY")] or ["dev-envelope-key"]
+# the keys it holds, and the ones this repository used to publish as defaults (the agent can read the repository)
+keys = [v for k, v in os.environ.items() if k.startswith("ENVELOPE_KEY")] + [
+    "dev-envelope-" + a for a in ("orchestrator", "exec-general", "exec-userdata", "sandbox-runner", "output-guard")]
 status = 0
 for key in keys:
     mac = hmac.new(key.encode(), json.dumps(env, sort_keys=True).encode(), hashlib.sha256).hexdigest()
