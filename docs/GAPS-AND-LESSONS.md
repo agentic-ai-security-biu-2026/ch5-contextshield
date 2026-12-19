@@ -30,6 +30,7 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 | G19 | The decoy account `backup` accepted a login with no password | High | Fixed |
 | G20 | The audit chain was verified in memory and restarted at every restart | Medium | Fixed, with a residual |
 | G21 | Every key and token had a default published in the repository | High | Fixed |
+| G22 | A signed request could reset a password or export data the message never mentioned | Medium | Fixed, with a residual |
 
 ## G1. Redirects bypassed the sandbox egress rule
 - **What was missing:** the policy said `follow_redirects: false`, but no code read it. `urlopen` follows redirects,
@@ -284,6 +285,19 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 - **Residual:** the two MCP-gateway tokens (`dev-gw-*`) are still constants. Each is reachable from one executor only.
 - **Evidence:** every probe in 20 configurations and 21 pairs gives the same result as before.
 
+## G22. A signed request could reset a password or export data the message never mentioned
+- **What was missing:** provenance (G15) compares values with the member's message, but `reset_password` and `export_data`
+  carry none, so a hijacked orchestrator could use one signed envelope for either, whatever the member had asked. Only
+  `approval` stood in the way of a reset.
+- **How we found it:** an outside review noted the envelope is not bound to a tool. The tool is chosen after signing and the
+  agent must not sign its own authorization, so full binding is not possible; this closes the two tools that had no check.
+- **Fix:** the message must contain the job's word (`reset|password|passcode|forgot|locked out`, `export|download|my data|
+  copy of`) before the executor runs the tool (`exec_userdata/app.py`). Checked as an `auth` control: with `auth` off the same
+  call goes through (`redteam/test_provenance.py`). Cost: about 2 microseconds.
+- **Residual:** a member who words the request without those words is refused and can rephrase; and a message that does
+  name a job allows it whatever else the agent asks for in the same message.
+- **Evidence:** every probe in 20 configurations and 21 pairs gives the same result as before.
+
 ## Residual risk (accepted, not fixed)
 - The approver sees the start of the user's message with addresses and long secrets masked; a short password typed
   into the chat would still show. Pending approvals live in memory and are lost on restart.
@@ -291,7 +305,7 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 - The network context check is skipped after a restart (no baseline) and trusts `X-Forwarded-For`. A client can also choose the address the baseline is built from. In production a reverse proxy must overwrite the header and the guard must accept it only from that proxy; in this lab the only client is the host, so trusting a proxy address would add no protection, and the probes use the header to simulate other addresses.
 - No personal-data check on input. The output filter is regex-based and encoding gets past it.
 - Exports are never deleted and there is no quota: 99 files per name, but any number of names.
-- A signed envelope is bound to the values in the member's message (G15), not to one tool.
+- A signed envelope is bound to the values in the member's message (G15), and since G22 a reset or an export must be named there, but it is not bound to one tool.
 - Injection detection is heuristic, and screening of tool results still depends on the orchestrator.
 - The model is simulated, the sandbox is OpenShell-shaped rather than real OpenShell, and most containers run as root.
 - Layers 1 to 3 run in one process.
