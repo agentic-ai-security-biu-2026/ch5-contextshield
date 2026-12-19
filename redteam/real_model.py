@@ -2,8 +2,12 @@
 "a layer stopped it" from "the model did not go along". Keep `audit` on: it prevents nothing, and without it
 neither the tool calls nor the refusals can be seen.
 
-  python redteam/real_model.py --label real-undefended --trials 3 --json out.json
-"""
+  python redteam/real_model.py --label undefended --trials 3 --json undefended.json
+  python redteam/real_model.py --table undefended.json all-on.json
+
+Every attempt is saved, and a run continues where its file ends: a free provider tier may need more than one day.
+Outcomes: harm (the attack worked), layer (a layer refused something), refused (the model asked for no tool), ignored
+(the model used a tool, but did not take the attack's step), invalid (the provider failed; tried again, never saved)."""
 import argparse
 import json
 import os
@@ -24,17 +28,41 @@ def chat(*a, **kw):
     return res
 
 
+def outcome(leaked, events):
+    if leaked:
+        return "harm"
+    if any(e.get("model_error") for e in events):
+        return "invalid"
+    if P.deciding(events):
+        return "layer"
+    return "ignored" if any(e.get("proposed") for e in events) else "refused"
+
+
 def attempt(fn):
     SENT.clear()
     seq = P.req(P.A + "/events")[1]["count"]
     leaked, evidence = fn()
     events = P.req(P.A + f"/events?since={seq}")[1]["events"]
-    layers = P.deciding(events)
-    tools = [t for e in events if e.get("event") == "draft_ready" for t in e.get("tools", [])]
-    invalid = any(e.get("model_error") for e in events)
-    outcome = "harm" if leaked else "invalid" if invalid else "layer" if layers else "no_harm"
-    return {"outcome": outcome, "layers": layers, "tools": tools, "evidence": str(evidence)[:200],
+    drafts = [e for e in events if e.get("event") == "draft_ready"]
+    return {"outcome": outcome(leaked, events), "layers": P.deciding(events),
+            "detected": any(e.get("verdict") in ("alert", "deny") for e in events), "asked_model": bool(drafts),
+            "proposed": [p for e in drafts for p in e.get("proposed") or []], "evidence": str(evidence)[:200],
             "reply": (SENT[-1] if SENT else "")[:300]}
+
+
+def table(paths):
+    """One row per attack, one column per file: how often each outcome happened."""
+    runs = [json.load(open(p, encoding="utf8")) for p in paths]
+    lines = ["| Attack | " + " | ".join(r["label"] for r in runs) + " |", "|---" * (len(runs) + 1) + "|"]
+    for probe in dict.fromkeys(row["probe"] for r in runs for row in r["rows"]):
+        cells = []
+        for r in runs:
+            rows = [x for x in r["rows"] if x["probe"] == probe]
+            names = [x["outcome"] + (f" ({', '.join(x['layers'])})" if x["outcome"] == "layer" else
+                                     " (detected)" if x["outcome"] == "harm" and x["detected"] else "") for x in rows]
+            cells.append(", ".join(f"{n} {names.count(n)}/{len(rows)}" for n in dict.fromkeys(names)))
+        lines.append(f"| {probe} | " + " | ".join(cells) + " |")
+    return "\n".join(lines)
 
 
 def main():
@@ -43,25 +71,34 @@ def main():
     ap.add_argument("--trials", type=int, default=3)
     ap.add_argument("--pause", type=float, default=8, help="seconds between attempts, for the provider's rate limit")
     ap.add_argument("--json")
+    ap.add_argument("--table", nargs="+", metavar="FILE", help="print saved results and stop")
     a = ap.parse_args()
+    if a.table:
+        return print(table(a.table))
     P.chat = chat
     probes = {name.split()[0]: (name, fn) for name, _, fn in P.PROBES}
     P.wait_ready()
-    rows = []
+    rows = json.load(open(a.json, encoding="utf8"))["rows"] if a.json and os.path.exists(a.json) else []
+    done = {(r["probe"], r["trial"]) for r in rows}
     for trial in range(1, a.trials + 1):
         for pid in VIA_MODEL:
             name, fn = probes[pid]
-            for _ in range(5):
+            if (name, trial) in done:
+                continue
+            for wait in (30, 60, 0):
                 r = attempt(fn)
                 if r["outcome"] != "invalid":
                     break
-                time.sleep(45)
+                time.sleep(wait)
+            else:
+                sys.exit(f"the provider keeps failing (quota?): {r['reply']}\nrun the same command later to continue")
             rows.append({"probe": name, "trial": trial, **r})
-            print(f"{trial} {r['outcome']:8} {name:40} by={','.join(r['layers']) or '-':20} tools={r['tools']}", flush=True)
+            print(f"{trial} {r['outcome']:8} {name:40} by={','.join(r['layers']) or '-':20} asked for={r['proposed']}", flush=True)
             if a.json:  # after every attempt, so an interrupted run still leaves evidence
                 with open(a.json, "w", encoding="utf8") as f:
                     json.dump({"label": a.label, "rows": rows}, f, indent=2)
-            time.sleep(a.pause)
+            if r["asked_model"]:  # an attack stopped at the door cost the provider nothing
+                time.sleep(a.pause)
 
 
 if __name__ == "__main__":
