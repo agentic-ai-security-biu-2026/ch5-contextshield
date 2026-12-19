@@ -8,9 +8,10 @@ from types import SimpleNamespace
 from unittest import mock
 
 from common import envelope
+from redteam._env import KEYS
 
 os.environ.update({"SESSION_KEY": "k-session", "BACKEND_AUTH_TOKEN": "t"})
-os.environ.update({"ENVELOPE_KEY_" + a.upper().replace("-", "_"): "k-" + a for a in envelope.AUDIENCES})
+os.environ.update(KEYS)
 from services.input_guard import app  # noqa: E402  (reads its secrets at import)
 from services.output_guard import app as output_guard  # noqa: E402
 

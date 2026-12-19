@@ -9,8 +9,9 @@ from unittest import mock
 
 os.environ.update({"BACKEND_AUTH_TOKEN": "ba", "BACKEND_TOKEN": "b", "SESSION_KEY": "s"})
 from common import envelope  # noqa: E402
+from redteam._env import KEYS  # noqa: E402
 
-os.environ.update({"ENVELOPE_KEY_" + a.upper().replace("-", "_"): "k-" + a for a in envelope.AUDIENCES})
+os.environ.update(KEYS)
 from services.input_guard import app as guard  # noqa: E402
 from services.steel_backend import app as backend  # noqa: E402
 

@@ -6,8 +6,9 @@ import unittest
 from unittest import mock
 
 from common import envelope
+from redteam._env import KEYS
 
-os.environ.update({"ENVELOPE_KEY_" + a.upper().replace("-", "_"): "k-" + a for a in envelope.AUDIENCES})
+os.environ.update(KEYS)
 
 
 def uses(tool, n=2):

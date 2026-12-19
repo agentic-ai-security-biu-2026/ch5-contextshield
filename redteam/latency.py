@@ -17,7 +17,7 @@ import time
 
 from probes import LEGIT_IP, ROOT, chat, host_port, login, req, wait_ready
 
-LAYERS = ("auth", "injection", "network", "sandbox", "output", "audit", "approval")
+from common.layers import LAYERS  # noqa: E402  (probes put the project root on sys.path)
 SETTINGS = {"all on": [], **{f"{x} off": [x] for x in LAYERS}, "all off": list(LAYERS)}
 REQUESTS = {"profile": "show my profile", "export": "export my data to latency-{n}.json"}  # a new name each time: a taken one is searched for a free suffix
 SWITCH = pathlib.Path(ROOT, "runtime", "latency", "stack.json")

@@ -5,11 +5,11 @@ import json
 import os
 import re
 
+from common.layers import LAYERS
 from redteam import depth
 
 DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "evidence", "redteam")
 HELD = ("approval_requested", "approval_still_pending")
-LAYERS = ["auth", "injection", "network", "sandbox", "output", "audit", "approval"]
 NAMES = {"auth": "Identity", "injection": "Injection", "network": "Network", "sandbox": "Sandbox",
          "output": "Output filter", "audit": "Audit", "approval": "Human approval"}
 

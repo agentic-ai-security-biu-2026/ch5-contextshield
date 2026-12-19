@@ -11,6 +11,13 @@ from urllib.parse import parse_qs, urlparse
 from . import layers
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect would leave the checked URL behind, so it surfaces as an HTTPError instead."""
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
 def _call(req, timeout):
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:

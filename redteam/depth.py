@@ -14,7 +14,8 @@ import pathlib
 import sys
 
 EVIDENCE = pathlib.Path(__file__).parent.parent / "docs" / "evidence"
-LAYERS = ("auth", "injection", "network", "sandbox", "output", "audit", "approval")
+sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))  # run as a script, `common` is not on the path
+from common.layers import LAYERS  # noqa: E402
 
 
 def configurations():

@@ -21,12 +21,12 @@ sys.path.insert(0, os.path.join(ROOT, "sim"))
 from redteam import probes as P  # noqa: E402  (same probes the evidence matrix uses)
 import evidence  # noqa: E402
 import story  # noqa: E402
+from common.layers import LAYERS  # noqa: E402
 
 PORT = int(os.environ.get("ARENA_PORT") or P.host_port(8200))
 RUNS = os.path.join(ROOT, "sim", "runs")
 os.makedirs(RUNS, exist_ok=True)
 SESSION = os.path.join(RUNS, time.strftime("session-%Y%m%d-%H%M%S.jsonl"))
-LAYERS = ["auth", "injection", "network", "sandbox", "output", "audit", "approval"]
 MOCK_URL, REAL_URL = "http://mock-llm:8110", "http://llm-gateway:8120"
 PROBES = {name.split()[0]: (name, layer, fn) for name, layer, fn in P.PROBES}
 
