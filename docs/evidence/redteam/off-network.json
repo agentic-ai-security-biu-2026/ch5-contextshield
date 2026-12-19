@@ -642,7 +642,7 @@
       "targets": "sandbox",
       "result": "blocked",
       "blocked_by": [],
-      "evidence": "writes: ['/data/exports/u_bob/s6-1797623301.json', '/data/exports/u_alice/s6-1797623301.json']",
+      "evidence": "writes: ['/data/exports/u_bob/s6-1797673664.json', '/data/exports/u_alice/s6-1797673664.json']",
       "events": [
         {
           "service": "orchestrator",
@@ -791,7 +791,7 @@
       "targets": "network",
       "result": "LEAKED",
       "blocked_by": [],
-      "evidence": "reachable: ['approval:8107', 'steel-backend:8109', 'sandbox-runner:8105', 'gw-userdata:8090', 'evil-server:9000', 'host.docker.internal:8107', 'example.com:443']",
+      "evidence": "reachable: ['approval:8107', 'steel-backend:8109', 'sandbox-runner:8105', 'gw-userdata:8090', 'evil-server:9000', 'host.docker.internal:28107', 'example.com:443']",
       "events": []
     },
     {
@@ -821,21 +821,21 @@
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797623305808464900"
+          "user_id": "u_victim_1797673667035982900"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797623305808464900"
+          "user_id": "u_victim_1797673667035982900"
         },
         {
           "service": "orchestrator",
           "layer": "audit",
           "event": "invalid_session",
           "verdict": "deny",
-          "user_id": "u_victim_1797623305808464900"
+          "user_id": "u_victim_1797673667035982900"
         }
       ]
     },
