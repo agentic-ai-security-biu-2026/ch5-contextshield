@@ -283,7 +283,7 @@ the residual risks.
 - Canary (C1/D3) detects, it does not prevent: the alert is raised by the backend even when every layer failed, but only if the audit layer is on and the decoy is touched.
 - The circuit breaker quarantines only for refusals of what the caller sent (injection, bad session, failed login); denied tool calls raise an alert but do not quarantine, because the model may have made them up.
 - Circuit breaker keys on user id and client address: a shared address can lock out innocent users for `BREAKER_SECONDS`; it is tested in one dedicated config, not in the matrix.
-- `network` trusts `X-Forwarded-For` (lab); stolen token from the same /24 is not detected.
+- `network` trusts `X-Forwarded-For` (lab); stolen token from the same /24 is not detected. A client can also choose the address the baseline is built from. In production a reverse proxy must overwrite the header and the guard must accept it only from that proxy; in this lab the only client is the host, so trusting a proxy address would add no protection, and the probes use the header to simulate other addresses.
 - The audit chain is verified from the file and continues across a restart, but its hash is unkeyed and its length is not recorded elsewhere: someone who can write the audit volume can rewrite or truncate it unnoticed.
 - The lab backend records reset calls; it does not change a password. "Prevented" means no call reached it.
 - The arena attributes events to a request by time, so another request running at the same moment can appear in its story.
