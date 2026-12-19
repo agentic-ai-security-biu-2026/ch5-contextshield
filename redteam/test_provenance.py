@@ -32,6 +32,14 @@ def run(message, tool, user="u_alice", role="user", disabled="", **args):
 
 
 class Provenance(unittest.TestCase):
+    def test_a_tool_with_no_value_must_be_named_in_the_message(self):
+        for tool in ("reset_password", "export_data"):
+            self.assertEqual(run("show my profile", tool)[0], 403, tool)  # nobody asked for it
+            self.assertNotEqual(run("show my profile", tool, disabled="auth")[0], 403, tool)  # this check did it
+        for message, tool in (("please reset my password", "reset_password"), ("I forgot my login", "reset_password"),
+                              ("export my data", "export_data"), ("Download a copy of my data", "export_data")):
+            self.assertNotEqual(run(message, tool)[0], 403, message)
+
     def test_values_the_member_never_wrote_are_refused(self):
         for tool, args in (("update_profile", {"bio": "pwned"}), ("update_profile", {}),
                            ("update_email", {"email": "x@evil.example"}), ("import_avatar", {"url": "http://evil/a"})):

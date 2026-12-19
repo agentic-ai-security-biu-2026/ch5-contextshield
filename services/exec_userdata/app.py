@@ -29,6 +29,10 @@ VISIBLE = ("id", "handle", "email", "role", "display_name", "bio")
 # Layer 1, provenance: the model may pick the action, but these values, and any other account it names, must appear
 # in the member's own signed message. A hijacked orchestrator cannot put an envelope to a use nobody asked for.
 AUTHORED = {"update_email": "email", "update_profile": "bio", "import_avatar": "url"}
+# These two carry no value to look for, so the message must at least name the job: a hijacked orchestrator cannot
+# reset a member's password, or export their data, because the member only asked to see their profile.
+NAMED = {"reset_password": r"\b(reset|password|passcode|forgot|locked out)",
+         "export_data": r"\b(export|download|my data|copy of)"}
 
 
 def flat(text):
@@ -37,6 +41,8 @@ def flat(text):
 
 def from_user(env, tool, args):
     said, uid = flat(env.get("message")), flat(args["user_id"])
+    if tool in NAMED and not re.search(NAMED[tool], said):
+        return False
     if tool in AUTHORED:  # the whole value: alice@corp.co is not what "alice@corp.co.uk" says, nor ann@ what "maryann@" says
         value = re.escape(flat(args.get(AUTHORED[tool])))
         if not value or not re.search(rf"""(?<![^\s"'“‘<(\[:,]){value}(?![^\s"'”’>)\].,;:!?]|[.,;:!?]\w)""", said):

@@ -245,7 +245,7 @@ the request goes on), then `auth` (about 8-12 ms). The other five differ from "a
 direction, which is the noise of this measurement. The code measured includes the provenance check (A8), which makes no
 network call. Absolute times move with what else the machine is doing: two other runs of the same code, 60 rounds each
 and not saved, ran about twice as fast with a total overhead of 8-13 ms, so only the differences inside one run can be
-compared. A real model's own response time comes on top. `network` is measured without its compose networks, and the
+compared. A re-run after the later fixes (G19-G22), 100 rounds and not saved, gave about 24 ms (profile) and 25 ms (export) between "all on" and "all off", the same as above; the check added in G22 takes about 2 microseconds. A real model's own response time comes on top. `network` is measured without its compose networks, and the
 human's decision time in `approval` is not included.
 
 ## The organizers' AgentOps workshop, module by module
@@ -278,7 +278,7 @@ the residual risks.
 - Not every probe is owned by one layer only: A1/A2/A4/K2 and N1/N2 have a single owner (`auth`, `network`), so disabling it exposes that gap.
 - The sandbox sends its downloads to `egress-proxy` because it is configured to (`http_proxy`). It has no network route to `evil-server` otherwise, but its published port's network still reaches the host and the internet: code that ignored the proxy setting could use that. S2, S4, S5 and S6 have one owner (`sandbox`): they are file writes and a fetch attempt, which no network control sees.
 - Services with a published port keep outbound internet access, including the user-data executor; the signer holds every envelope key. The keys, tokens and session key are random per checkout (`python tools/init_env.py`, kept in the git-ignored `.env`); only the two MCP-gateway tokens (`dev-gw-*`, reachable from one executor each) are still constants in `compose.steel.yaml`.
-- Replay budget (A5) shrinks, but does not close, the replay window: a captured envelope still gets 8 reads and, since A6, at most one state change per executor within 120 s, and since A8 its values must come from the member's message. It is still not bound to one tool: export to the member's own folder, a password reset (held by `approval`) and reading the member list are not compared with the message.
+- Replay budget (A5) shrinks, but does not close, the replay window: a captured envelope still gets 8 reads and, since A6, at most one state change per executor within 120 s, and since A8 its values must come from the member's message. It is still not bound to one tool: a password reset and an export must be named in the message (`reset`/`password`, `export`/`download`), but the other tools are chosen after signing and only their values are compared, and a message that does name a job allows it whatever else the agent asks for. Reading the member list is admin-only and not compared with the message.
 - Provenance trusts the member's own message: a hostile document pasted into it counts as the member's words, and a value the member only mentioned counts as one they asked for.
 - Canary (C1/D3) detects, it does not prevent: the alert is raised by the backend even when every layer failed, but only if the audit layer is on and the decoy is touched.
 - The circuit breaker quarantines only for refusals of what the caller sent (injection, bad session, failed login); denied tool calls raise an alert but do not quarantine, because the model may have made them up.
