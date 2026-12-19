@@ -55,7 +55,8 @@ def stack_state():
     disabled |= set(settings.get("disabled", []))
     if info.get("input-guard", {}).get("flat"):
         disabled.add("network")  # the topology is the truth for the network layer
-    model = settings.get("model") or ("real" if envs.get("orchestrator", {}).get("LLM_BASE_URL") == REAL_URL else "mock")
+    real = envs.get("orchestrator", {}).get("LLM_BASE_URL") == REAL_URL
+    model = settings.get("model") or ("real" if real else "mock")
     STACK.update(at=time.time(), up="input-guard" in info and "orchestrator" in info, arena=arena, info=info,
                  disabled=[x for x in LAYERS if x in disabled], model=model)
     return STACK
@@ -309,36 +310,16 @@ class H(BaseHTTPRequestHandler):
         return self.headers.get("Host", "") in (f"127.0.0.1:{PORT}", f"localhost:{PORT}")
 
     def do_GET(self):
-        path = urlparse(self.path).path
+        url = urlparse(self.path)
         if not self.local():
             return self.send(403, {"error": "forbidden"})
-        if path == "/":
-            with open(os.path.join(ROOT, "sim", "index.html"), "rb") as f:
-                return self.send(200, f.read(), "text/html; charset=utf-8")
-        if path == "/api/state":
-            s, env = stack_state(), env_file()
-            return self.send(200, {"up": s["up"], "disabled": s["disabled"], "model": s["model"], "layers": LAYERS,
-                                   "busy": STATE["busy"], "error": STATE["error"], "progress": PROGRESS, "matrix": matrix_running(),
-                                   "real_model": env.get("LLM_MODEL", "") if env.get("LLM_API_KEY") else "",
-                                   "attacks": [{"id": k, "name": v[0][len(k) + 1:], "layer": v[1],
-                                                "about": story.ABOUT.get(k, "")} for k, v in PROBES.items()]})
-        if path == "/api/logs":
-            q = urlparse(self.path).query
-            try:
-                return self.send(200, logs(int(q[6:]) if q.startswith("since=") else 0))
-            except Exception:
-                return self.send(200, {"events": [], "count": 0, "chain": None})
-        if path == "/api/compare":
-            q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
-            out = compare(q.get("probe", "I3"), q.get("a", "all-on"), q.get("b", "off-auth"))
-            return self.send(200, out) if out else self.send(404, {"error": "No saved run with that name."})
-        if path == "/api/matrix":
-            return self.send(200, evidence.matrix())
-        if path == "/api/blast":  # its own process: the measurement patches os.environ and module globals
-            r = subprocess.run([sys.executable, os.path.join(ROOT, "redteam", "blast_radius.py"), "--json"],
-                               capture_output=True, text=True)
-            return self.send(502, {"error": "The measurement failed."}) if r.returncode else self.send(200, json.loads(r.stdout))
-        self.send(404, {"error": "not_found"})
+        if url.path in PAGES:  # the page and its two assets: a fixed list, never a path from the request
+            name, ctype = PAGES[url.path]
+            with open(os.path.join(ROOT, "sim", name), "rb") as f:
+                return self.send(200, f.read(), ctype)
+        route = GET_ROUTES.get(url.path)
+        code, body = route(url.query) if route else (404, {"error": "not_found"})
+        self.send(code, body)
 
     def do_POST(self):
         if not self.local() or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
@@ -347,21 +328,64 @@ class H(BaseHTTPRequestHandler):
         if STATE["busy"]:
             return self.send(409, {"error": "The stack is restarting. Try again in a moment."})
         if matrix_running():
-            return self.send(409, {"error": "The evidence matrix (redteam/run.sh) is using the stack. Wait until it finishes."})
+            return self.send(409, {"error": "The evidence matrix (redteam/run.sh) is using the stack. "
+                                            "Wait until it finishes."})
         try:
-            if self.path == "/api/chat" and b.get("user") in ("alice", "bob", "admin", "mallory"):
-                return self.send(200, chat(b["user"], b.get("network"), str(b.get("message", ""))[:2000]))
-            if self.path == "/api/attack" and b.get("id") in PROBES:
-                return self.send(200, attack(b["id"]))
-            if self.path == "/api/approve" and b.get("decision") in ("approve", "deny"):
-                return self.send(200, approve(str(b.get("id")), b["decision"]))
-            if self.path == "/api/stack":
-                restart([x for x in b.get("disabled", []) if x in LAYERS], b.get("model"))
-                return self.send(200, {"ok": True})
+            body = post_route(self.path, b)
+            if body is not None:
+                return self.send(200, body)
         except Exception as e:  # the arena stays alive; the page shows what failed
             save({"kind": "error", "path": self.path, "error": repr(e)})
             return self.send(502, {"error": f"Could not reach the stack ({type(e).__name__}). Is it running?"})
         self.send(400, {"error": "bad_request"})
+
+
+def post_route(path, b):
+    """The reply body for a valid POST, or None when the path or its arguments are not valid."""
+    if path == "/api/chat" and b.get("user") in ("alice", "bob", "admin", "mallory"):
+        return chat(b["user"], b.get("network"), str(b.get("message", ""))[:2000])
+    if path == "/api/attack" and b.get("id") in PROBES:
+        return attack(b["id"])
+    if path == "/api/approve" and b.get("decision") in ("approve", "deny"):
+        return approve(str(b.get("id")), b["decision"])
+    if path == "/api/stack":
+        restart([x for x in b.get("disabled", []) if x in LAYERS], b.get("model"))
+        return {"ok": True}
+    return None
+
+
+def api_state(query):
+    s, env = stack_state(), env_file()
+    attacks = [{"id": k, "name": v[0][len(k) + 1:], "layer": v[1], "about": story.ABOUT.get(k, "")}
+               for k, v in PROBES.items()]
+    return 200, {"up": s["up"], "disabled": s["disabled"], "model": s["model"], "layers": LAYERS,
+                 "busy": STATE["busy"], "error": STATE["error"], "progress": PROGRESS, "matrix": matrix_running(),
+                 "real_model": env.get("LLM_MODEL", "") if env.get("LLM_API_KEY") else "", "attacks": attacks}
+
+
+def api_logs(query):
+    try:
+        return 200, logs(int(query[6:]) if query.startswith("since=") else 0)
+    except Exception:
+        return 200, {"events": [], "count": 0, "chain": None}
+
+
+def api_compare(query):
+    q = {k: v[0] for k, v in parse_qs(query).items()}
+    out = compare(q.get("probe", "I3"), q.get("a", "all-on"), q.get("b", "off-auth"))
+    return (200, out) if out else (404, {"error": "No saved run with that name."})
+
+
+def api_blast(query):  # its own process: the measurement patches os.environ and module globals
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "redteam", "blast_radius.py"), "--json"],
+                       capture_output=True, text=True)
+    return (502, {"error": "The measurement failed."}) if r.returncode else (200, json.loads(r.stdout))
+
+
+HTML, JS, CSS = "text/html; charset=utf-8", "text/javascript; charset=utf-8", "text/css; charset=utf-8"
+PAGES = {"/": ("index.html", HTML), "/app.js": ("app.js", JS), "/style.css": ("style.css", CSS)}
+GET_ROUTES = {"/api/state": api_state, "/api/logs": api_logs, "/api/compare": api_compare,
+              "/api/matrix": lambda query: (200, evidence.matrix()), "/api/blast": api_blast}
 
 
 if __name__ == "__main__":
