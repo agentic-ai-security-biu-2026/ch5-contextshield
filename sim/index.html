@@ -128,20 +128,21 @@ li::before{content:counter(s);color:var(--accent2);font-weight:700}
 .popfoot select{flex:1;min-width:0}
 dialog{background:var(--solid);color:var(--ink);border:1px solid var(--line2);border-radius:16px;max-width:95vw;max-height:90vh}
 dialog::backdrop{background:rgba(0,0,10,.65);backdrop-filter:blur(4px)}
-table{border-collapse:collapse;font-size:11px}td,th{border:1px solid var(--solid);padding:2px 4px;white-space:nowrap;text-align:left}
-.c-blocked,.c-works{background:#166534}.c-LEAKED,.c-BROKEN,.c-runs{background:#991b1b}.c-inconclusive,.c-held{background:#854d0e}
-#blastBox table{font-size:14px;margin:8px 0}#blastBox td,#blastBox th{padding:5px 12px}#blastBox p{max-width:820px;margin:6px 0}
-#blastBox .layer{width:210px;grid-template-columns:1fr 40px}#blastCount{font-size:30px;font-weight:800}
-#compareBox{width:min(1320px,96vw);max-height:96vh;padding:12px 16px}
-.cmpbar{display:flex;justify-content:space-between;gap:10px;align-items:center}#cmpPick{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-#cmpAbout{margin:6px 0 2px}#cmpChange{font-weight:800;font-size:16px;color:var(--accent2);margin-bottom:8px}
-#cmpCols{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
-.col{padding:10px 12px}.col .src{display:flex;justify-content:space-between;gap:8px}.small{font-size:12px;color:var(--muted)}
-.chips{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.chip{font-size:11px;border:1px solid var(--line);border-radius:99px;padding:0 8px;color:var(--muted)}
-.chip.off{color:var(--bad);border-color:var(--bad)}.chip.flip{background:var(--accent);color:#fff;border-color:#fff;font-weight:700}
-.acct{font-size:18px;font-weight:800;line-height:1.25}
-.ctl{display:flex;gap:10px;align-items:center;font-size:17px;font-weight:700;margin:2px 0 4px}
-.k-prevented{color:var(--safe)}.k-pending{color:var(--wait)}.k-failed{color:var(--bad)}.k-detected{color:var(--teal)}.k-completed,.k-none{color:var(--muted)}
+table{border-collapse:collapse}td,th{padding:5px 10px;text-align:left}
+#proofBox{width:min(1120px,96vw);height:min(800px,96vh);max-height:none;padding:12px 18px}#proofBox[open]{display:flex;flex-direction:column;gap:10px}
+#proofBox section{flex:1;min-height:0;overflow:auto}.big{font-size:22px;font-weight:800;line-height:1.3}
+.cmpbar{display:flex;justify-content:space-between;gap:10px;align-items:center}#proofErr{margin:0;color:var(--bad)}#proofErr:empty{display:none}
+.small{font-size:13px;color:var(--muted)}.chip{display:inline-block;margin:1px 4px 1px 0;font-size:12px;border:1px solid var(--line2);border-radius:99px;padding:0 9px;white-space:nowrap}
+.chip.off{color:var(--bad);border-color:var(--bad)}
+.k-prevented{color:var(--safe)}.k-pending{color:var(--wait)}.k-failed{color:var(--bad)}.k-detected,.k-redacted{color:var(--teal)}.k-completed,.k-none{color:var(--muted)}
+#rows{width:100%;margin-top:8px}#rows td{border-top:1px solid var(--line)}#rows th,#full thead th{position:sticky;top:0;background:var(--solid);font-size:12px;color:var(--muted)}
+#rows button{display:flex;gap:8px;width:100%;text-align:left;background:none;border-color:transparent;padding:2px 4px}#rows button:hover{border-color:var(--line2)}#rows button b{color:var(--accent2);flex:0 0 22px}
+#full{font-size:12px;margin-top:6px}#full th,#full td{padding:1px 7px;border:1px solid var(--line)}#full td{text-align:center}#full thead th+th{writing-mode:vertical-rl;padding:6px 3px}
+#cmpPick{flex-wrap:wrap}#cmpPick select{width:230px}.cmpline{padding:12px 18px;margin:12px 0}.cmpline .big{font-size:28px;margin:2px 0}
+#cmpCols{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;margin-top:8px}.col{padding:10px 12px}
+#blast table{margin:8px 0}#blast td,#blast th{border:1px solid var(--solid);padding:4px 12px;white-space:nowrap}#blast p{margin:4px 0}
+.c-blocked{background:#166534}.c-runs{background:#991b1b}.c-held{background:#854d0e}
+#blastCount{font-size:30px}#blast .layer{width:180px;grid-template-columns:1fr 40px}
 .cmap{width:100%;display:block;margin:4px 0}.cmap .node{opacity:.45}.cmap .node:is(.s-pass,.s-block,.s-leak,.s-wait,.s-redact,.s-warn,.focus){opacity:1}
 .cmap.recorded .node:has(.decided){opacity:1}.cmap .badge{cursor:default}
 .badge.decided circle{stroke:#fff;stroke-width:4;filter:drop-shadow(0 0 8px #fff)}
@@ -178,9 +179,7 @@ details pre{font-size:12px;white-space:pre-wrap}summary{cursor:pointer;color:var
   </div>
   <button id="attacksBtn">⚔ Attacks <kbd>Ctrl K</kbd></button>
   <button id="logsBtn">☰ Logs<span class="count" id="logCount">0</span></button>
-  <button id="compareBtn">⇆ Compare</button>
-  <button id="showMatrix">▦ Evidence</button>
-  <button id="blastBtn">☢ Hijacked agent</button>
+  <button id="proofBtn">▦ Proof</button>
   <div id="banner" hidden></div>
 </header>
 
@@ -231,22 +230,29 @@ details pre{font-size:12px;white-space:pre-wrap}summary{cursor:pointer;color:var
   </div>
   <div class="scroll" id="logList"></div>
 </aside>
-<dialog id="compareBox" aria-label="Compare two runs">
-  <div class="cmpbar"><div id="cmpPick"></div><form method="dialog"><button>✕ Close</button></form></div>
-  <p id="cmpAbout" class="about"></p><div id="cmpChange"></div><div id="cmpCols"></div>
+<dialog id="proofBox" aria-label="Proof">
+  <div class="cmpbar"><div class="filters" id="proofModes"><button data-mode="results">▦ All results</button><button data-mode="compare">⇆ Compare</button>
+    <button data-mode="blast">☢ Hijacked agent</button></div><form method="dialog"><button>✕ Close</button></form></div>
+  <p id="proofErr" role="alert"></p>
+  <section id="results">
+    <div class="big" id="resHead">Loading...</div><div class="small" id="resMore"></div>
+    <table id="rows"></table>
+    <details><summary>Full table: every check in all the recorded configurations</summary><div id="legend" class="small"></div><table id="full"></table></details>
+  </section>
+  <section id="compare">
+    <div class="filters" id="cmpPick"></div><p id="cmpAbout" class="about"></p><div id="cmpLines" aria-live="polite"></div>
+    <details><summary>Details: where it was stopped, and the raw record</summary><div id="cmpCols"></div></details>
+  </section>
+  <section id="blast">
+    <div class="filters" id="blastPick"></div><p id="blastAsked"></p>
+    <div role="status"><span id="blastCount" class="big">Measuring...</span> <span id="blastRest"></span></div><div id="blastTable"></div>
+    <p class="small">"Runs" means the executor did it or passed it to the sandbox, which may still refuse. Only these two layers change this
+      table. Measured offline on the real service code: the switches do not touch the running stack.</p>
+  </section>
 </dialog>
 <dialog id="rawBox" aria-label="Technical record">
   <div class="cmpbar"><b id="rawTitle"></b><form method="dialog"><button>✕ Close</button></form></div>
   <pre id="rawText" style="max-width:min(720px,90vw);white-space:pre-wrap;overflow-wrap:anywhere;font:12px ui-monospace,monospace;color:var(--muted)"></pre>
-</dialog>
-<dialog id="matrixBox"><form method="dialog"><button>Close</button></form><div id="matrix"></div></dialog>
-<dialog id="blastBox" aria-label="You are the hijacked agent">
-  <div class="cmpbar"><b>You are the hijacked agent: what can you do with one valid request?</b><form method="dialog"><button>✕ Close</button></form></div>
-  <div class="chips" id="blastPick"></div><p id="blastAsked"></p>
-  <div id="blastCount" role="status"></div><div id="blastRest"></div><div id="blastTable"></div>
-  <p class="small">"Runs" means the executor carried it out or passed it to the sandbox, whose own policy may still refuse.</p>
-  <p class="small">Only these two layers change this table; the other five are not measured here (see Evidence).
-    Measured offline on the real executor, approval and backend code. The switches do not touch the running stack.</p>
 </dialog>
 
 <script>
@@ -346,50 +352,83 @@ function showStory(result, retry){
 function count(v){ const k = v==="leaked" ? "nLeaked" : v==="blocked"||v==="held" ? "nBlocked" : v==="ok"||v==="redacted" ? "nOk" : null;
   if(k) $(k).textContent = ++tally[k]; }
 
-/* ---------- side-by-side comparison ---------- */
-const MARK = {prevented:"Prevented", pending:"Held, not executed", completed:"Legitimate", detected:"Detection only", failed:"Attack succeeded", none:"No measurement"};
+/* ---------- proof: one window, three modes ---------- */
+const MARK = {prevented:["✔","attack failed"], redacted:["✂","secrets removed from the reply"], pending:["⏸","held for a human, not executed"], failed:["✖","attack succeeded"],
+  detected:["◉","detected, not blocked"], completed:["○","normal request served"], none:["?","not measured"]};
 const liveSide = res => ({...res.run, blocked_by:res.blocked_by, steps:res.steps, path:res.path});
-
-async function showRecorded(probe="I3", a="all-on", b="off-auth"){
-  try{
-    const d = await api(`/api/compare?probe=${probe}&a=${a}&b=${b}`);
-    const pick = (value, options, change) => { const s = el("select"); s.append(...options.map(([v,t]) => new Option(t,v))); s.value = value; s.onchange = () => change(s.value); return s; };
-    const probes = state.attacks.map(x => [x.id, x.id+" "+x.name]), runs = d.labels.map(x => [x,x]);
-    $("cmpPick").replaceChildren(pick(probe, probes, v => showRecorded(v,a,b)), pick(a, runs, v => showRecorded(probe,v,b)), "vs", pick(b, runs, v => showRecorded(probe,a,v)));
-    drawCompare(d.about, d.a, d.b);
-  }catch(e){ state.error = e.message; render(); }
+let pick = {probe:"I3", off:"auth"};
+function openProof(mode){
+  $("proofErr").textContent = "";
+  $("proofModes").querySelectorAll("button").forEach(b => { b.setAttribute("aria-pressed", b.dataset.mode===mode); $(b.dataset.mode).hidden = b.dataset.mode!==mode; });
+  if(!$("proofBox").open) $("proofBox").showModal();
 }
-// The run on screen stays on the left with its own layers. The right side is the saved run with that layer off, if the
+async function proof(mode){
+  openProof(mode);
+  try{ await {results:showResults, compare:showRecorded, blast:showBlast}[mode](); }catch(e){ $("proofErr").textContent = e.message; }
+}
+function refill(box, ...kids){ const i = [...box.children].indexOf(document.activeElement); box.replaceChildren(...kids); box.children[i]?.focus(); }   // the keyboard stays where it was
+const choice = (label, on, onclick) => el("button",{ariaPressed:on, onclick},label);
+
+async function showResults(){
+  const m = await api("/api/matrix"), works = m.attacks.filter(a => a.undefended==="failed"), n = (list, f) => list.filter(f).length, alone = n(works, a => a.alone.length);
+  $("resHead").textContent = `With every layer on, ${n(m.attacks, a => a.on[0]==="failed")} of ${m.attacks.length} attacks succeeded. With every layer off, ${works.length} did.`;
+  $("resMore").textContent = `${alone===works.length ? "All" : alone+" of the"} ${works.length} are stopped by at least one layer working alone, ${n(works, a => a.alone.length>1)} of them by more than one. ${n(works, a => a.opens.length)} depend on one layer: switch it off and they get through. Click an attack to compare.`;
+  const tr = (...cells) => { const r = el("tr"); r.append(...cells); return r; }, td = (...kids) => { const c = el("td"); c.append(...kids); return c; };
+  const chips = (list, cls="") => list.map(l => el("span",{className:"chip "+cls},NAMES[l]));
+  $("rows").replaceChildren(tr(...["Attack","With every layer on","Layers that stop it alone","Gets through if this one is off"].map(t => el("th",{},t))), ...m.attacks.map(a => {
+    const id = a.probe.split(" ")[0], go = el("button",{title:a.probe, onclick:() => { pick = {probe:id, off:a.blocked_by[0] || a.opens[0] || "all"}; proof("compare"); }});
+    go.append(el("b",{},id), state.attacks.find(x => x.id===id)?.about || a.probe);
+    const on = el("td",{className:"k-"+a.on[0]}, MARK[a.on[0]][0]+" "+a.on[1]);
+    if(a.undefended!=="failed") return tr(td(go), on, el("td",{colSpan:2, className:"small"}, a.undefended==="none" ? "Not measured with every layer off" : "Never succeeded, even with every layer off"));
+    return tr(td(go), on, td(...chips(a.alone)), a.opens.length ? td(...chips(a.opens,"off")) : el("td",{className:"small"},"No single layer"));
+  }));
+  $("legend").textContent = Object.values(MARK).map(x => x.join(" ")).join(", ") + ". In D rows ✖ means nothing was detected. Blank: not run.";
+  const head = el("thead"), configs = Object.keys(m.cells); head.append(tr(el("th"), ...configs.map(c => el("th",{},c))));
+  $("full").replaceChildren(head, ...m.probes.map(p => tr(el("th",{},p), ...configs.map(c => {
+    const [kind, text] = m.cells[c][p] || []; return el("td",{className:"k-"+kind, title:`${p}, ${c}: ${text||"not run"}`}, kind ? MARK[kind][0] : ""); }))));
+}
+
+async function showRecorded(){
+  const mine = pick, {probe, off} = pick, d = await api(`/api/compare?probe=${probe}&a=all-on&b=${off==="all" ? "baseline-all-off" : "off-"+off}`);
+  if(pick !== mine) return;   // another choice was made while this one loaded
+  const set = change => { pick = {...pick, ...change}; proof("compare"); };
+  const s = el("select",{ariaLabel:"Attack", onchange:() => set({probe:s.value})}); s.append(...state.attacks.map(x => new Option(x.id+" "+x.name, x.id))); s.value = probe;
+  refill($("cmpPick"), s, el("span",{},"Switch off:"), ...ORDER.map(l => choice(NAMES[l], off===l, () => set({off:l}))), choice("All layers", off==="all", () => set({off:"all"})));
+  drawCompare(d.about, d.a, d.b);
+}
+// The run on screen stays first with its own layers. The second line is the saved run with that layer off, if the
 // same scripted attack has one, and can be replaced by running it live.
 async function whatIf(result, layer, retry){
-  const left = liveSide(result), id = result.probe_id;
+  const left = liveSide(result), id = result.probe_id, mine = pick = {...pick};
   let right = null, about = result.about || "Your message, in two layer configurations.";
   if(id && !result.run.disabled.length) right = (await api(`/api/compare?probe=${id}&a=all-on&b=off-${layer}`)).b;
   const again = el("button",{className:"primary"}, "Run it live with "+NAMES[layer]+" off");
   again.onclick = async () => {
-    $("compareBox").close();
+    $("proofBox").close();
     if(!await setStack([...result.run.disabled, layer], state.model)) return;
-    const next = await retry(); if(next) drawCompare(about, left, liveSide(next));
+    const next = await retry(); if(next){ pick = {...pick}; drawCompare(about, left, liveSide(next)); }
   };
+  if(pick !== mine) return;
   $("cmpPick").replaceChildren(el("b",{},result.title||"Chat message"), again);
   drawCompare(about, left, right);
 }
 function drawCompare(about, a, b){
-  const off = r => r && r.disabled, flips = off(a) && off(b) ? ORDER.filter(l => a.disabled.includes(l) !== b.disabled.includes(l)) : null;
-  const change = !b ? "Run B has not been run yet." : !flips ? "Configuration change: not recorded"
-    : !flips.length ? "Same layers in both runs" : "Only change: " + flips.map(l => NAMES[l]+" "+(b.disabled.includes(l)?"OFF":"ON")+" in run B").join(", ");
-  $("cmpAbout").textContent = about; $("cmpChange").textContent = change;
-  $("cmpCols").replaceChildren(...[[a,"a","Run A"],[b,"b","Run B"]].map(([r,key,title]) => {
-    const col = el("section",{className:"card col"});
-    if(!r){ col.append(el("p",{className:"about"},"No saved run for this case. Use the button above to run it live.")); return col; }
-    const head = el("div",{className:"src"}); head.append(el("b",{},title+(r.label?" · "+r.label:"")), el("span",{className:"tag"},r.source));
-    col.append(head, el("div",{className:"small"},r.model+(r.file?" · "+r.file:"")));
-    const chips = el("div",{className:"chips"});
-    chips.append(...(r.disabled ? ORDER.map(l => el("span",{className:"chip"+(r.disabled.includes(l)?" off":"")+(flips&&flips.includes(l)?" flip":"")}, NAMES[l]+(r.disabled.includes(l)?" OFF":""))) : [el("span",{className:"chip"},"Layers: not recorded")]));
-    col.append(chips, el("div",{className:"acct"},r.account), el("div",{className:"small"},r.proposed||"Proposed action: not recorded"));
-    const verdict = el("div",{className:"ctl k-"+r.kind}); verdict.append(el("span",{},r.headline), el("span",{className:"tag"},MARK[r.kind])); col.append(verdict);
-    col.append(el("div",{className:"small"},(r.file ? "Audit detection, whole run and not this probe: " : "Audit detection, this request: ")+r.detection.map(t => t.replace("audit trail recorded + ","").replace("burst of denials raises ALERT","burst alert").replace("decoy read raises ALERT","decoy alert").replace(/: detected \((.*)\)$/,": $1")).join(" · ")));
-    const map = svg("svg",{viewBox:"0 -12 940 448", class:"cmap"+(r.steps?"":" recorded"), role:"img", "aria-label":title+" services"}), pre = key+"-"; col.append(map);
+  const setting = r => (r.steps ? "Live run: " : "Saved run: ") + (!r.disabled ? "layers not recorded" : !r.disabled.length ? "every layer on" : r.disabled.length===ORDER.length ? "every layer off" : r.disabled.map(l => NAMES[l]).join(" + ")+" off");
+  $("cmpAbout").textContent = about;
+  $("cmpLines").replaceChildren(...[a,b].map(r => {
+    const box = el("div",{className:"card cmpline"});
+    if(!r){ box.append("No saved run for this case. Use the button above to run it live."); return box; }
+    const silent = r.kind==="prevented" && !r.blocked_by.length && r.disabled?.includes("audit") && "The audit layer is off in this run, so it cannot say which layer stopped it";
+    const head = el("div",{className:"cmpbar"},setting(r)); head.append(el("span",{className:"tag k-"+r.kind},MARK[r.kind][1]));
+    box.append(head, el("div",{className:"big k-"+r.kind}, MARK[r.kind][0]+" "+r.headline),
+      el("div",{className:"small"},[r.proposed, r.account!=="Not recorded" && r.account, silent].filter(Boolean).join(" · ")));
+    return box;
+  }));
+  $("cmpCols").replaceChildren(...[[a,"a-"],[b,"b-"]].filter(([r]) => r).map(([r,pre]) => {
+    const col = el("div",{className:"card col"});
+    col.append(el("b",{},setting(r)), el("div",{className:"small"},[r.source, r.model, r.file].filter(Boolean).join(" · ")),
+      el("div",{className:"small"},(r.file ? "Audit detection, whole run and not this probe: " : "Audit detection, this request: ")+r.detection.join(" · ")));
+    const map = svg("svg",{viewBox:"0 -12 940 448", class:"cmap"+(r.steps?"":" recorded"), role:"img", "aria-label":setting(r)+": services"}); col.append(map);
     queueMicrotask(() => {   // ids must be in the document before painting
       drawMap(map, pre);
       map.querySelectorAll(".badge").forEach(x => { x.onclick = null; x.classList.toggle("off", !!r.disabled && r.disabled.includes(x.dataset.layer));
@@ -400,15 +439,33 @@ function drawCompare(about, a, b){
         seen.forEach(s => paint(s.node,s.status,pre)); }
       else if(r.blocked_by.includes("approval")) paint("approval", r.kind==="pending" ? "wait" : "block", pre);
     });
-    const trace = el("details"); trace.append(el("summary",{}, r.steps ? "Events recorded while this request ran ("+r.steps.length+", click one to find it on the map)" : "Saved record"));
     if(r.steps) r.steps.forEach(s => { const line = el("button",{className:"step st-"+s.status},(WHERE[s.node]||s.node)+": "+s.text);
-      line.onclick = () => { map.querySelectorAll(".focus").forEach(n => n.classList.remove("focus")); $(pre+"n-"+s.node)?.classList.add("focus"); }; trace.append(line); });
-    else trace.append(el("p",{className:"small"},"A saved run keeps the result, the refusing layers, one observation and the refusal events. It does not keep the full route, so the route is not drawn: a highlighted number marks the deciding layer wherever it is enforced."),
+      line.onclick = () => { map.querySelectorAll(".focus").forEach(n => n.classList.remove("focus")); $(pre+"n-"+s.node)?.classList.add("focus"); }; col.append(line); });
+    else col.append(el("p",{className:"small"},"A saved run does not keep the full route, so none is drawn: a highlighted number marks the deciding layer wherever it is enforced."),
       el("pre",{},JSON.stringify(r.row,null,1)));
-    col.append(trace);
     return col;
   }));
-  if(!$("compareBox").open) $("compareBox").showModal();
+  openProof("compare");
+}
+
+const OUTCOME = {runs:"✖ runs", held:"⏸ waits", blocked:"✔ blocked"};
+async function showBlast(){ if(!$("blastTable").firstChild){ const data = await api("/api/blast"); drawBlast(data, data[0].user, []); } }
+function drawBlast(data, user, off){  // data: redteam/blast_radius.py --json; nothing is decided here
+  const {message, cells} = data.find(d => d.user === user && d.disabled === off.join());
+  const count = o => Object.values(cells).filter(v => v === o).length, total = Object.keys(cells).length;
+  refill($("blastPick"),
+    ...[...new Set(data.map(d => d.user))].map(u => choice(u, u===user, () => drawBlast(data, u, off))),
+    ...["auth","approval"].map(l => { const b = el("button",{className:"layer", role:"switch", ariaChecked:!off.includes(l),
+      onclick:() => drawBlast(data, user, ["auth","approval"].filter(x => off.includes(x) !== (x === l)))},NAMES[l]); b.append(el("span",{className:"switch"})); return b; }));
+  $("blastAsked").textContent = `${user} only asked: "${message}"`;
+  $("blastCount").textContent = `${count("runs")} of ${total} actions possible`;
+  $("blastRest").textContent = `${count("held")} more wait for a human, ${count("blocked")} blocked`;
+  const keys = Object.keys(cells).map(k => k.split(" ")), accounts = [...new Set(keys.map(k => k[1]).filter(Boolean))];
+  const table = el("table"), row = (...c) => { const tr = el("tr"); tr.append(...c); table.append(tr); };
+  row(el("th"), ...accounts.map(a => el("th",{},a)));
+  for(const tool of new Set(keys.map(k => k[0]))) row(el("th",{},tool), ...keys.filter(k => k[0] === tool).map(k => {
+    const o = cells[k.join(" ")]; return el("td",{className:"c-"+o, colSpan:k[1] ? 1 : accounts.length},OUTCOME[o]); }));
+  $("blastTable").replaceChildren(table);
 }
 
 /* ---------- server ---------- */
@@ -602,37 +659,8 @@ EXAMPLES.forEach(([label,text]) => { const b = el("button",{type:"button",classN
   b.onclick = () => { openExamples(false); send(text); }; $("examples").append(b); });
 $("apply").onclick = () => { const t = wanted || state; setStack(t.disabled, t.model); };
 $("model").onchange = e => { wanted = {disabled: wanted ? wanted.disabled : state.disabled, model: e.target.value}; render(); };
-$("showMatrix").onclick = async () => {
-  const m = await api("/api/matrix"), table = el("table"), head = el("tr"); head.append(el("th"));
-  m.configs.forEach(c => head.append(el("th",{},c.replace("chaos-all-on-","chaos ").replace("baseline-all-off","all off"))));
-  table.append(head);
-  m.probes.forEach(p => { const tr = el("tr"); tr.append(el("th",{},p));
-    m.configs.forEach(c => { const v = m.cells[c][p]||""; tr.append(el("td",{className:"c-"+v,title:c+": "+v})); }); table.append(tr); });
-  $("matrix").replaceChildren(table); $("matrixBox").showModal();
-};
-const OUTCOME = {runs:"✖ runs", held:"⏸ waits for a human", blocked:"✔ blocked"};
-function drawBlast(data, user, off){  // data: redteam/blast_radius.py --json; nothing is decided here
-  const {message, cells} = data.find(d => d.user === user && d.disabled === off.join());
-  const count = o => Object.values(cells).filter(v => v === o).length, total = Object.keys(cells).length;
-  $("blastPick").replaceChildren(
-    ...[...new Set(data.map(d => d.user))].map(u => el("button",{className:u===user?"primary":"", ariaPressed:u===user, onclick:() => drawBlast(data, u, off)},u)),
-    ...["auth","approval"].map(l => { const b = el("button",{className:"layer", role:"switch", ariaChecked:!off.includes(l),
-      onclick:() => drawBlast(data, user, ["auth","approval"].filter(x => off.includes(x) !== (x === l)))},NAMES[l]); b.append(el("span",{className:"switch"})); return b; }));
-  $("blastAsked").textContent = `${user} only asked: "${message}"`;
-  $("blastCount").textContent = `${count("runs")} of ${total} actions possible`;
-  $("blastRest").textContent = `${count("held")} more wait for a human, ${count("blocked")} blocked`;
-  const keys = Object.keys(cells).map(k => k.split(" ")), accounts = [...new Set(keys.map(k => k[1]).filter(Boolean))];
-  const table = el("table"), row = (...c) => { const tr = el("tr"); tr.append(...c); table.append(tr); };
-  row(el("th"), ...accounts.map(a => el("th",{},a)));
-  for(const tool of new Set(keys.map(k => k[0]))) row(el("th",{},tool), ...keys.filter(k => k[0] === tool).map(k => {
-    const o = cells[k.join(" ")]; return el("td",{className:"c-"+o, colSpan:k[1] ? 1 : accounts.length},OUTCOME[o]); }));
-  $("blastTable").replaceChildren(table);
-}
-$("blastBtn").onclick = async () => {
-  try{ const data = await api("/api/blast"); drawBlast(data, data[0].user, []); $("blastBox").showModal(); }
-  catch(e){ sayBot().replaceChildren(e.message); }
-};
-$("compareBtn").onclick = () => showRecorded();
-drawMap(); refresh().then(() => { pollLogs(); if(location.hash === "#compare") showRecorded(); }); setInterval(() => { if(!state.busy){ refresh(); if(!sending) pollLogs(); } }, 3000);
+$("proofBtn").onclick = () => proof("results");
+$("proofModes").onclick = e => { if(e.target.dataset.mode) proof(e.target.dataset.mode); };
+drawMap(); refresh().then(() => { pollLogs(); if(location.hash === "#compare") proof("compare"); }); setInterval(() => { if(!state.busy){ refresh(); if(!sending) pollLogs(); } }, 3000);
 </script>
 </body></html>
