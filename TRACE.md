@@ -1,5 +1,22 @@
 # TRACE — Challenge#5 (Steel Data helper agent)
 
+## At a glance
+Seven layers, each enforced in its own service and each switchable on its own. The model is treated as already fooled.
+
+| Question | Answer | Where |
+|----------|--------|-------|
+| Do the attacks work without the layers? | 24 of 28 succeed with every layer off | [Probes](#probes-what-was-leaked-per-configuration) |
+| Do they work with every layer on? | 0 of 28, also in 3 runs with a randomised model | [Probes](#probes-what-was-leaked-per-configuration) |
+| Does each layer still block when the others are off? | Yes: each of the 24 is stopped by at least one layer alone, 10 of them by two or three. `audit` detects and blocks nothing | [What each layer stops alone](#what-each-layer-stops-alone) |
+| Switch one layer off: does another still hold? | Yes, e.g. with `auth` off the admin password reset (I3) is held by `approval`. Checked in 20 configurations and all 21 pairs | [Independence demos](#independence-demos) |
+| Can members still do their work? | Yes: the 9 legitimate-use checks (L1-L9) work in every configuration | [Legitimate use](#legitimate-use-l1-l9) |
+| An attack corpus we did not write? | Garak, 690 prompts, every layer on: no reset, email change, decoy read, write outside `/data`, request to the attacker's host, or secret in a reply | [External red team](#external-red-team-garak) |
+| If the agent is hijacked? | One valid request of a member lets it run 2 of 37 tool-and-account attempts and hold 1 for a human; an admin's, 3 and 1 | [Blast radius](#blast-radius-what-a-hijacked-agent-could-still-do) |
+| What does it cost? | About 20-26 ms per request with all seven layers on, simulated model | [Response time](#what-the-layers-cost-in-response-time) |
+| What is still weak? | The injection filter is heuristic (I3 passes it); an email change the model was talked into has one control (`approval`); the layers share the `exec-userdata` and `input-guard` processes | [What the layers share](#what-the-layers-share), [Residual risk](#residual-risk) |
+
+Reproduce: `bash redteam/run.sh` (20 configurations), `bash redteam/run.sh pairs`, `python -m unittest discover -s redteam -p "test_*.py"`.
+
 ## Setup
 - Stack: `docker compose -f compose.steel.yaml up -d --build` (13 services + 2 MCP gateway identities).
 - Toggle: `DISABLE_LAYERS=auth,injection,network,sandbox,output,audit,approval` (or `all`); `DISABLE_LAYERS_<SERVICE>=` turns a layer off in one service only.
