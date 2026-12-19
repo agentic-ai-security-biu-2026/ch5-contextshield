@@ -10,7 +10,8 @@ from unittest import mock
 os.environ.update(LLM_API_URL="http://provider", LLM_API_KEY="k", LLM_MODEL="m")
 from services.llm_gateway import app as gw  # noqa: E402
 
-TOOLS = [{"type": "function", "function": {"name": "view_public_profile"}}, {"type": "function", "function": {"name": "get_profile"}}]
+TOOLS = [{"type": "function", "function": {"name": "view_public_profile"}},
+         {"type": "function", "function": {"name": "get_profile"}}]
 FAILED = (400, {"error": {"code": "tool_use_failed", "message": "attempted to call tool 'view_profile'"}})
 OK = (200, {"choices": [{"message": {"role": "assistant", "content": "done"}}]})
 

@@ -17,7 +17,8 @@ DENIES = defaultdict(lambda: deque(maxlen=50))   # user -> timestamps of deny ev
 OWN_DENIES = defaultdict(lambda: deque(maxlen=50))  # user -> refusals of what the caller themselves sent
 RECENT_ANOMALY = {}                               # user -> ts of last network anomaly
 BURST_N, BURST_WINDOW = 3, 60
-NOT_A_REFUSAL = {"dlp_redaction", "fields_withheld"}  # the request was served; counting it locked out members viewing their own profile
+# the request was served; counting it locked out members viewing their own profile
+NOT_A_REFUSAL = {"dlp_redaction", "fields_withheld"}
 BREAKER = int(os.environ.get("BREAKER_SECONDS", "60"))
 QUARANTINED = {}                                  # identity -> time it was quarantined
 # Only these quarantine. A refused tool call may be the model's invention, and flagged content may be someone

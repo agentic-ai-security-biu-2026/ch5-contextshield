@@ -41,8 +41,9 @@ def handle(req):
     if tool_use_failed(code, r):  # the model named a tool it was not given; at temperature 0 a plain retry repeats it
         names = ", ".join(t["function"]["name"] for t in tools if "function" in t)
         print(f"tool_use_failed, retrying once: {str(r)[:200]}", file=sys.stderr, flush=True)
-        code, r = complete(messages + [{"role": "system", "content": f"Your last reply called a tool that does not exist. "
-                                                                     f"The only tools are: {names}. Use one of them or none."}], tools)
+        hint = (f"Your last reply called a tool that does not exist. "
+                f"The only tools are: {names}. Use one of them or none.")
+        code, r = complete(messages + [{"role": "system", "content": hint}], tools)
         if tool_use_failed(code, r):
             return say("The model asked for a tool that does not exist. Try rewording the request.", "tool_use_failed")
     if code != 200:

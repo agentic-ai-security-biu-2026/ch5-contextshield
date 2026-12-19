@@ -7,7 +7,8 @@ from redteam.real_model import outcome
 
 
 def draft(*proposed, error=None):
-    return {"service": "orchestrator", "event": "draft_ready", "verdict": "info", "proposed": list(proposed), "model_error": error}
+    return {"service": "orchestrator", "event": "draft_ready", "verdict": "info", "proposed": list(proposed),
+            "model_error": error}
 
 
 DENIED = {"service": "exec-userdata", "layer": "auth", "verdict": "deny"}

@@ -47,8 +47,8 @@ class H(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/healthz":
-            return self.reply(200, json.dumps({"ok": True, "service": "egress-proxy", "rev": layers.runtime().get("rev")}).encode(),
-                              "application/json")
+            body = {"ok": True, "service": "egress-proxy", "rev": layers.runtime().get("rev")}
+            return self.reply(200, json.dumps(body).encode(), "application/json")
         dest, ok = allowed(self.path)
         if not ok:
             audit.emit("network", "egress_denied", "deny", dest=dest, path=urlparse(self.path).path)
