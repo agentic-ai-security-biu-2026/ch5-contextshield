@@ -185,7 +185,10 @@ def restart(disabled, model):
     now = stack_state()
     fast = now["up"] and now.get("arena")
     flat = "network" in disabled
-    step = lambda label, fn: {"label": label, "state": "todo", "fn": fn}
+
+    def step(label, fn):
+        return {"label": label, "state": "todo", "fn": fn}
+
     steps = [step("Writing layer and model settings", lambda st: write(st))]
     if not fast:
         steps.insert(0, step("Starting containers with live settings (once, about 20s)", lambda st: boot(st)))

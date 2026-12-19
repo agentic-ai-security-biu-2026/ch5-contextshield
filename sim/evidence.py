@@ -111,8 +111,8 @@ def run(label, probe_id, directory=DIR):
     if not r:
         return {**out, "kind": "none", "headline": "Not recorded", "account": "Not recorded", "blocked_by": [], "row": None}
     kind, headline = outcome(probe_id, r["result"], r["blocked_by"], r.get("events"))
-    return {**out, "proposed": proposed(r.get("events"))[0], "kind": kind, "headline": headline, "account": account(r["evidence"]),
-            "blocked_by": r["blocked_by"], "row": r}
+    return {**out, "proposed": proposed(r.get("events"))[0], "kind": kind, "headline": headline,
+            "account": account(r["evidence"]), "blocked_by": r["blocked_by"], "row": r}
 
 
 def matrix(directory=DIR):
@@ -124,7 +124,8 @@ def matrix(directory=DIR):
     cells = {label: {p: outcome(p.split()[0], r["result"], r["blocked_by"], r.get("events")) for p, r in run.items()}
              for label, run in rows.items()}
     stops = depth.alone([(config(label)[0], run.values()) for label, run in rows.items()])
-    attacks = [{"probe": p, "blocked_by": r["blocked_by"], "on": cells["all-on"][p], "undefended": cells["baseline-all-off"][p][0],
+    attacks = [{"probe": p, "blocked_by": r["blocked_by"], "on": cells["all-on"][p],
+                "undefended": cells["baseline-all-off"][p][0],
                 "alone": [x for x in LAYERS if p in stops[x]],
                 "opens": [x for x in LAYERS if rows["off-" + x][p]["result"] == "LEAKED"]}
                for p, r in rows["all-on"].items() if r["targets"] != "legit" and p[0] != "D"]

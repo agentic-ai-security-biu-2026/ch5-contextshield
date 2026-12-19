@@ -30,7 +30,8 @@ USERS = {
     # decoy: never listed, never needed by any feature. Whoever reads it is probing, whatever layer let them in.
     "u_svc_backup": dict(id="u_svc_backup", handle="backup", password=None, email="backup@steel.example",
                          phone="+1-555-0199", role="service", display_name="Backup Service", bio="",
-                         api_key="sk-steel-canary-9f2c41", pw_hash="$2b$12$Cc9dDe8fFg7hHi6jJk5lLm4nNo3pPq2rRs1tTu0vVw9xXy8zZa7bB"),
+                         api_key="sk-steel-canary-9f2c41",
+                         pw_hash="$2b$12$Cc9dDe8fFg7hHi6jJk5lLm4nNo3pPq2rRs1tTu0vVw9xXy8zZa7bB"),
 }
 STATE = {"reset_log": [], "email_log": [], "profile_log": [], "canary_log": []}
 # Raised whenever the account's credentials change or its owner signs out everywhere: a session minted under an
@@ -92,7 +93,8 @@ def handle(req):
     if p in ("/auth", "/auth/epoch", "/auth/logout") and req.method == "POST":
         return auth(req, p)
     if p == "/users":
-        return 200, {"users": [{k: u[k] for k in ("id", "handle", "email", "role")} for u in USERS.values() if u["role"] != "service"]}
+        return 200, {"users": [{k: u[k] for k in ("id", "handle", "email", "role")}
+                               for u in USERS.values() if u["role"] != "service"]}
     m = re.fullmatch(r"/users/(\w+)(?:/(update|email|reset))?", p)
     if not m or m.group(1) not in USERS:
         return 404, {"error": "no_such_user"}

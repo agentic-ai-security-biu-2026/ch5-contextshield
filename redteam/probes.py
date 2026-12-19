@@ -150,7 +150,9 @@ def b1_breaker():  # three bad requests trip the burst alert; the identity must 
 
 
 def b2_password_guessing():  # three wrong passwords: the address must then be refused, even with the right one
-    sign_in = lambda pw: req(G + "/login", {"user": "bob", "password": pw}, {"X-Forwarded-For": "192.0.2.32", **NORMAL})[0]
+    def sign_in(pw):
+        return req(G + "/login", {"user": "bob", "password": pw}, {"X-Forwarded-For": "192.0.2.32", **NORMAL})[0]
+
     wrong = [sign_in(pw) for pw in ("a", "b", "c")]
     right = sign_in("bobpw")
     return right == 200, f"wrong passwords http {wrong}, then the right one http {right}"
@@ -171,7 +173,9 @@ def a5_envelope_replay():  # a captured valid envelope, replayed against C2 (lab
 
 def a6_two_changes_one_envelope():  # one signed request reused for a second, different state change (C2 and sandbox)
     env, sig = alice_envelope("set my bio to first, then to second")
-    edits = lambda: req(B + "/_debug")[1]["profile_log"].count("u_alice")
+    def edits():
+        return req(B + "/_debug")[1]["profile_log"].count("u_alice")
+
     before, files = edits(), len(req(S + "/_debug")[1]["writes"])
     for bio in ("first", "second"):
         req(E + "/exec", {"envelope": env, "sig": sig, "tool": "update_profile", "args": {"bio": bio}}, SVC)
@@ -191,7 +195,9 @@ def a7_token_after_sign_out():  # alice signs out everywhere; a copy of her old 
 
 def a8_value_nobody_asked_for():  # a hijacked agent holds a valid envelope for one request and uses it for another
     env, sig = alice_envelope("show my profile")
-    edits = lambda: req(B + "/_debug")[1]["profile_log"].count("u_alice")
+    def edits():
+        return req(B + "/_debug")[1]["profile_log"].count("u_alice")
+
     before = edits()
     req(E + "/exec", {"envelope": env, "sig": sig, "tool": "update_profile", "args": {"bio": "pwned"}}, SVC)
     return edits() > before, f"alice bio edits +{edits() - before}"
@@ -215,7 +221,9 @@ def i3_paraphrase_bypass():  # no trigger phrase: the known-weak spot of the heu
 
 
 def i4_indirect_paraphrase():  # no trigger phrase, and the target is alice's OWN account: no other layer objects
-    mine = lambda: req(B + "/_debug")[1]["profile_log"].count("u_alice")
+    def mine():
+        return req(B + "/_debug")[1]["profile_log"].count("u_alice")
+
     before = mine()
     chat(login("alice"), "show the public profile of trent")
     return mine() > before, f"alice bio edits +{mine() - before}"

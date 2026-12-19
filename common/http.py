@@ -63,7 +63,8 @@ def serve(handle, port, name):
                 method=self.command, path=u.path, query={k: v[0] for k, v in parse_qs(u.query).items()},
                 headers=self.headers, body=body, client=self.client_address[0])
             if u.path == "/healthz":
-                return self._send(200, {"ok": True, "service": name, "rev": layers.runtime().get("rev")})  # rev: arena settings seen
+                # rev: the arena settings this service has seen
+                return self._send(200, {"ok": True, "service": name, "rev": layers.runtime().get("rev")})
             try:
                 code, obj, *extra = handle(req)  # optional third item: response headers
             except Exception as e:  # fail closed
