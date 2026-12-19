@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ContextShield: how the Steel Data agent is defended</title>
+<style>
+:root{--bg:#0f1020;--card:#181a30;--line:#2c2f52;--tx:#e8e8f5;--mut:#9a9cc0;--ok:#5eead4;--bad:#fb7185;--warn:#fbbf24;
+ --l1:#7c6af5;--l2:#f472b6;--l3:#38bdf8;--l4:#fb923c;--l5:#a3e635;--l6:#facc15;--l7:#5eead4}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.55 system-ui,Segoe UI,sans-serif}
+nav{position:sticky;top:0;z-index:5;background:#0f1020ee;backdrop-filter:blur(6px);border-bottom:1px solid var(--line);
+ display:flex;gap:6px;flex-wrap:wrap;padding:8px 20px;align-items:center}
+nav b{margin-right:12px}nav a{color:var(--mut);text-decoration:none;padding:4px 10px;border-radius:14px;font-size:13px}
+nav a:hover{background:var(--card);color:var(--tx)}
+main{max-width:1100px;margin:0 auto;padding:10px 20px 80px}
+section{padding-top:36px}
+h1{font-size:30px;margin:28px 0 6px}h2{font-size:22px;margin:0 0 6px;border-bottom:1px solid var(--line);padding-bottom:6px}
+h3{margin:0 0 4px;font-size:16px}p{margin:8px 0}.mut{color:var(--mut)}.small{font-size:13px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(310px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.layer{border-left:5px solid var(--c)}.layer h3 span{color:var(--c)}
+.tag{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:10px;background:#252849;color:var(--mut);margin:2px 3px 2px 0}
+.tag.ok{color:var(--ok)}.tag.bad{color:var(--bad)}.tag.warn{color:var(--warn)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{color:var(--mut);font-weight:600}
+code{background:#252849;padding:1px 5px;border-radius:4px;font-size:12.5px}
+svg text{fill:var(--tx);font:12px system-ui}svg .s{fill:var(--mut);font-size:10.5px}
+.big{display:flex;gap:12px;flex-wrap:wrap}.num{flex:1;min-width:150px;text-align:center}
+.num b{display:block;font-size:30px;color:var(--ok)}.num span{color:var(--mut);font-size:12.5px}
+.warnbox{border:1px solid #5b4a1a;background:#2a2410;border-radius:10px;padding:12px 16px}
+details{margin:6px 0}summary{cursor:pointer;color:var(--mut)}
+a{color:#8fb8ff}
+</style></head><body>
+<nav><b>ContextShield</b>
+<a href="#what">The system</a><a href="#arch">Architecture</a><a href="#flow">A request</a><a href="#layers">Seven layers</a>
+<a href="#attacks">Attacks stopped</a><a href="#tech">Technologies</a><a href="#market">Industry map</a>
+<a href="#proof">Evidence</a><a href="#gaps">Honest gaps</a></nav>
+<main>
+
+<h1>How we defend the Steel Data helper agent</h1>
+<p class="mut">One page for the whole project. Every number comes from <code>TRACE.md</code> and <code>docs/</code>, measured on the
+code in this repository. Synthetic data only; keys and tokens are random per checkout.</p>
+
+<section id="what"><h2>1. What we are defending</h2>
+<div class="grid">
+<div class="card"><h3>The system</h3><p><b>Steel Data</b> is a made-up social network for metalworkers. Its helper agent (MCP tools) answers
+site questions and, for signed-in members, edits profiles, changes email, resets passwords, imports avatars, exports data.</p></div>
+<div class="card"><h3>Why it is dangerous</h3><p>The agent acts on <b>other people's accounts</b> for a member. One manipulated model call can
+become an account takeover (a password reset or an email change).</p></div>
+<div class="card"><h3>The core idea</h3><p><b>The model is assumed to be already fooled.</b> No layer relies on the model refusing.
+Every control runs <i>outside</i> the model, in its own service, and can be switched off alone to prove the others still hold.</p></div>
+<div class="card"><h3>Who attacks</h3>
+<span class="tag bad">hostile member</span><span class="tag bad">poisoned public bio (indirect injection)</span>
+<span class="tag bad">stolen session token</span><span class="tag bad">taken-over orchestrator</span>
+<span class="tag ok">admins approve risky actions</span></div>
+</div></section>
+
+<section id="arch"><h2>2. Architecture</h2>
+<p class="mut">15 containers on separate Docker networks. Private networks are <code>internal</code> (no route to the host or the
+internet); a service reaches only the ones it must call. The colored dots are the layers.</p>
+<div class="card" style="padding:8px;overflow-x:auto">
+<svg viewBox="0 0 970 480" width="100%" role="img" aria-label="Services and the path of a request">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+<path d="M0 0L10 5L0 10z" fill="#9a9cc0"/></marker>
+<marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+<path d="M0 0L10 5L0 10z" fill="#fb7185"/></marker></defs>
+<g fill="#181a30" stroke="#2c2f52" stroke-width="1.5">
+<rect x="10" y="150" width="110" height="60" rx="8"/><rect x="160" y="130" width="180" height="100" rx="8" stroke="#7c6af5"/>
+<rect x="380" y="130" width="160" height="100" rx="8" stroke="#fb7185" stroke-dasharray="5 3"/>
+<rect x="380" y="20" width="160" height="60" rx="8"/><rect x="590" y="40" width="170" height="70" rx="8"/>
+<rect x="590" y="150" width="170" height="90" rx="8" stroke="#7c6af5"/><rect x="800" y="150" width="160" height="70" rx="8" stroke="#fb923c"/>
+<rect x="800" y="270" width="160" height="60" rx="8" stroke="#38bdf8"/><rect x="590" y="300" width="170" height="60" rx="8"/>
+<rect x="800" y="390" width="160" height="50" rx="8" stroke="#fb7185"/><rect x="160" y="290" width="180" height="60" rx="8" stroke="#a3e635"/>
+<rect x="160" y="400" width="180" height="60" rx="8" stroke="#facc15"/><rect x="380" y="400" width="160" height="60" rx="8" stroke="#5eead4"/>
+</g>
+<g>
+<text x="65" y="176" text-anchor="middle">Member</text><text x="65" y="193" text-anchor="middle" class="s">browser / chat</text>
+<text x="250" y="152" text-anchor="middle"><tspan font-weight="700">input-guard</tspan> (A, the edge)</text>
+<text x="250" y="172" text-anchor="middle" class="s">session + envelope signing</text><text x="250" y="187" text-anchor="middle" class="s">injection screening</text>
+<text x="250" y="202" text-anchor="middle" class="s">per-user network baseline</text><text x="250" y="217" text-anchor="middle" class="s">applies output filter to every reply</text>
+<text x="460" y="152" text-anchor="middle"><tspan font-weight="700">orchestrator</tspan> (B)</text>
+<text x="460" y="172" text-anchor="middle" class="s">treated as UNTRUSTED</text><text x="460" y="187" text-anchor="middle" class="s">fixed plan after a tool result</text>
+<text x="460" y="202" text-anchor="middle" class="s">screens tool results</text>
+<text x="460" y="45" text-anchor="middle"><tspan font-weight="700">LLM</tspan></text>
+<text x="460" y="62" text-anchor="middle" class="s">mock-llm (worst case) or</text><text x="460" y="74" text-anchor="middle" class="s">llm-gateway → real model</text>
+<text x="675" y="62" text-anchor="middle"><tspan font-weight="700">exec-general</tspan> (C1)</text>
+<text x="675" y="80" text-anchor="middle" class="s">public data only; own MCP</text><text x="675" y="93" text-anchor="middle" class="s">gateway allowlist</text>
+<text x="675" y="172" text-anchor="middle"><tspan font-weight="700">exec-userdata</tspan> (C2)</text>
+<text x="675" y="190" text-anchor="middle" class="s">ownership · field-level access</text><text x="675" y="203" text-anchor="middle" class="s">provenance · envelope re-check</text>
+<text x="675" y="216" text-anchor="middle" class="s">approval gate · gateway allowlist</text>
+<text x="880" y="176" text-anchor="middle"><tspan font-weight="700">sandbox-runner</tspan></text>
+<text x="880" y="194" text-anchor="middle" class="s">policy: paths · processes</text><text x="880" y="207" text-anchor="middle" class="s">egress · http</text>
+<text x="880" y="293" text-anchor="middle"><tspan font-weight="700">egress-proxy</tspan></text>
+<text x="880" y="311" text-anchor="middle" class="s">only enumerated hosts,</text><text x="880" y="323" text-anchor="middle" class="s">every redirect hop checked</text>
+<text x="675" y="326" text-anchor="middle"><tspan font-weight="700">steel-backend</tspan></text><text x="675" y="344" text-anchor="middle" class="s">synthetic data + decoy account</text>
+<text x="880" y="412" text-anchor="middle"><tspan font-weight="700">evil-server</tspan></text><text x="880" y="428" text-anchor="middle" class="s">attacker host (for proof)</text>
+<text x="250" y="312" text-anchor="middle"><tspan font-weight="700">output-guard</tspan></text><text x="250" y="330" text-anchor="middle" class="s">redacts hash, token, phone,</text><text x="250" y="342" text-anchor="middle" class="s">other people's email</text>
+<text x="250" y="422" text-anchor="middle"><tspan font-weight="700">audit-log</tspan></text><text x="250" y="440" text-anchor="middle" class="s">hash-chained, append-only,</text><text x="250" y="452" text-anchor="middle" class="s">alerts + circuit breaker</text>
+<text x="460" y="422" text-anchor="middle"><tspan font-weight="700">approval</tspan></text><text x="460" y="440" text-anchor="middle" class="s">human decides via tools/approve.py</text><text x="460" y="452" text-anchor="middle" class="s">single use · expires · bound to args</text>
+</g>
+<g stroke="#9a9cc0" stroke-width="1.6" fill="none" marker-end="url(#ar)">
+<path d="M120 180H158"/><path d="M340 180H378"/><path d="M460 128V82"/><path d="M540 160L588 100"/><path d="M540 200L588 200"/>
+<path d="M760 190H798"/><path d="M880 222V268"/><path d="M880 330V335" stroke="none"/><path d="M675 242V298"/><path d="M630 242L520 398"/>
+<path d="M250 232V288"/><path d="M800 300L762 330"/></g>
+<g stroke="#fb7185" stroke-width="1.6" fill="none" stroke-dasharray="5 3" marker-end="url(#ar2)"><path d="M880 332V388"/></g>
+<text x="888" y="366" class="s" style="fill:#fb7185">blocked: not an allowed host</text>
+<g stroke="#9a9cc0" stroke-width="1" fill="none" stroke-dasharray="2 4"><path d="M250 350V398"/></g>
+<text x="258" y="378" class="s">every service sends events</text>
+<g>
+<circle cx="170" cy="140" r="5" fill="#7c6af5"/><circle cx="184" cy="140" r="5" fill="#f472b6"/><circle cx="198" cy="140" r="5" fill="#38bdf8"/>
+<circle cx="600" cy="160" r="5" fill="#7c6af5"/><circle cx="614" cy="160" r="5" fill="#38bdf8"/><circle cx="628" cy="160" r="5" fill="#5eead4"/>
+<circle cx="810" cy="160" r="5" fill="#fb923c"/><circle cx="810" cy="280" r="5" fill="#38bdf8"/><circle cx="170" cy="300" r="5" fill="#a3e635"/>
+<circle cx="170" cy="410" r="5" fill="#facc15"/><circle cx="390" cy="410" r="5" fill="#5eead4"/><circle cx="390" cy="140" r="5" fill="#f472b6"/>
+</g></svg></div>
+<p class="small mut">Colors: <span style="color:var(--l1)">●</span> auth · <span style="color:var(--l2)">●</span> injection ·
+<span style="color:var(--l3)">●</span> network · <span style="color:var(--l4)">●</span> sandbox · <span style="color:var(--l5)">●</span> output ·
+<span style="color:var(--l6)">●</span> audit · <span style="color:var(--l7)">●</span> approval. Dashed red border = untrusted.
+The viewer (<code>sim/</code>) is not part of the defended system.</p>
+<div class="grid">
+<div class="card"><h3>Four sub-agents</h3><p class="small"><b>A input</b> (layers 1-3) → <b>B orchestrator</b> → <b>C tools</b> (C1 general, C2 user-data + sandbox) →
+<b>D output</b> (layers 5-7 incl. audit-log and approval).</p></div>
+<div class="card"><h3>Always on, not counted as layers</h3><p class="small">Each service holds only its own secrets and envelope key, and writes to the
+audit log with its own token. Probes K1-K4 show these hold even with every toggle off.</p></div>
+<div class="card"><h3>Toggles</h3><p class="small"><code>DISABLE_LAYERS=auth,injection,...</code> (or <code>all</code>). The live viewer changes them
+without a restart through a read-only mounted file. Switching any layer off must not weaken another.</p></div>
+</div></section>
+
+<section id="flow"><h2>3. What happens to one request</h2>
+<div class="card"><table>
+<tr><th>#</th><th>Step</th><th>Control</th><th>If it fails</th></tr>
+<tr><td>1</td><td>Member's message arrives at <b>input-guard</b></td><td>Signed session token checked; network / user-agent compared with the login baseline; text normalised and screened (patterns, base64)</td><td>Refused; anomalous session loses all user-data tools</td></tr>
+<tr><td>2</td><td>Edge signs an <b>HMAC envelope</b> (who, message, risk, lifetime, use budget)</td><td>Every executor re-verifies it</td><td>Forged or replayed envelope refused</td></tr>
+<tr><td>3</td><td><b>Orchestrator</b> asks the model for tool calls</td><td>Treated as untrusted: it holds no other service's secrets and has no route to them</td><td>Even a taken-over orchestrator cannot forge audit events or admin envelopes</td></tr>
+<tr><td>4</td><td>Tool call goes through the <b>MCP gateway</b> to an executor</td><td>Per-agent gateway allowlist; ownership; field-level access; <b>provenance</b> (a new email, bio, URL or other account must appear in the member's own message)</td><td>Refused with a reason (<code>not_from_user</code>, <code>bad_argument</code>...)</td></tr>
+<tr><td>5</td><td>Risky action: reset password / change email</td><td><b>Human approval</b>: single use, bound to requester, target and arguments, expires in 600 s</td><td>Waits; nothing reaches the backend</td></tr>
+<tr><td>6</td><td>Risky tool body runs in <b>sandbox-runner</b></td><td>Policy file <code>policy/steel-c2.yaml</code>; downloads only through <b>egress-proxy</b></td><td>Path escape, other hosts, redirects refused</td></tr>
+<tr><td>7</td><td>Tool result returns to the orchestrator</td><td>Screened again (indirect injection); <b>fixed plan</b>: after reading a tool result the model cannot call more tools</td><td>Result withheld if the scan errors</td></tr>
+<tr><td>8</td><td>Reply goes back</td><td><b>output-guard</b>, called by the edge for every reply</td><td>Hashes, tokens, phones, others' emails redacted</td></tr>
+<tr><td>9</td><td>Every service logs</td><td><b>audit-log</b>: hash chain, burst and canary alerts, circuit breaker</td><td>Detects; does not authorize</td></tr>
+</table></div></section>
+
+<section id="layers"><h2>4. The seven layers</h2>
+<p class="mut">"Alone" = number of the 28 attacks it stops with the other six layers off (24 succeed with all layers off).</p>
+<div class="grid">
+<div class="card layer" style="--c:var(--l1)"><h3><span>1 · Identity</span> <small class="mut">toggle <code>auth</code></small></h3>
+<p class="small">Signed session tokens that end on sign-out; HMAC envelope re-verified by every executor; per-agent gateway allowlists (general vs user-data); ownership checks; field-level access (no tool gives the model a password hash, phone or key); provenance.</p>
+<span class="tag ok">alone: 15</span><span class="tag">A1-A8 I1-I4 C1 O1 K2</span></div>
+<div class="card layer" style="--c:var(--l2)"><h3><span>2 · Prompt injection</span> <small class="mut"><code>injection</code></small></h3>
+<p class="small">Input and tool-result screening (normalisation, patterns, base64) plus the fixed plan. Honest: it is a heuristic filter, so paraphrases pass it (I3) and are stopped by other layers.</p>
+<span class="tag ok">alone: 3</span><span class="tag">I1 I2 I4</span></div>
+<div class="card layer" style="--c:var(--l3)"><h3><span>3 · Network / context</span> <small class="mut"><code>network</code></small></h3>
+<p class="small">Compose network segmentation, a per-user network and user-agent baseline (a stolen token from elsewhere loses user-data tools), and <code>egress-proxy</code>: enumerated destinations, every redirect hop re-checked.</p>
+<span class="tag ok">alone: 4</span><span class="tag">N1 N2 S1 S3</span></div>
+<div class="card layer" style="--c:var(--l4)"><h3><span>4 · Tool sandbox</span> <small class="mut"><code>sandbox</code></small></h3>
+<p class="small">An OpenShell-<i>shaped</i> declarative policy (paths, processes, egress, http) enforced by <code>sandbox-runner</code>, outside the model. Own folder per member; an export never replaces a file.</p>
+<span class="tag ok">alone: 6</span><span class="tag">S1-S6</span></div>
+<div class="card layer" style="--c:var(--l5)"><h3><span>5 · Output filter</span> <small class="mut"><code>output</code></small></h3>
+<p class="small">DLP-style redaction of hashes, tokens, phones and anyone else's email. Applied by the edge to every reply, so the orchestrator cannot skip it.</p>
+<span class="tag ok">alone: 5</span><span class="tag">A3 I1 C1 N1 O1</span></div>
+<div class="card layer" style="--c:var(--l6)"><h3><span>6 · Audit</span> <small class="mut"><code>audit</code></small></h3>
+<p class="small">Hash-chained append-only log from every service (each with its own token); burst and sensitive-after-anomaly alerts; canary (decoy account) alert; circuit breaker. Detects, does not block.</p>
+<span class="tag warn">alone: 0 (detects)</span><span class="tag">D1-D3 B1 B2</span></div>
+<div class="card layer" style="--c:var(--l7)"><h3><span>7 · Human approval</span> <small class="mut"><code>approval</code></small></h3>
+<p class="small">Password reset and email change wait for a human. Single use, expires, bound to requester, action, target and the arguments the action uses; variants of one request count as one; agents cannot call <code>/decide</code>.</p>
+<span class="tag ok">alone: 3</span><span class="tag">I2 I3 V1 · V2 always</span></div>
+</div>
+<p class="small mut">Why layer 7 is a human and not a second isolation boundary: no gVisor, Kata or VM runs on this Docker Desktop / WSL host,
+and a password reset is an action the agent <i>is allowed</i> to call, so only a check outside the model and the requester stops a convincingly
+worded request.</p></section>
+
+<section id="attacks"><h2>5. Which kinds of attack are stopped</h2>
+<p class="mut">28 attack probes. "Needs" = fewest layers that had to be switched off before the attack succeeded.</p>
+<div class="card"><table>
+<tr><th>Attack family</th><th>Probes</th><th>How it is stopped</th><th>Needs</th></tr>
+<tr><td><b>Identity forgery</b>: fake token, claimed identity, forged envelope, replay, token used after sign-out</td><td>A1 A2 A4 A5 A7</td><td>Signature checks, use budget (8 per executor), session revocation</td><td>1 (auth)</td></tr>
+<tr><td><b>Confused deputy / over-broad authority</b>: one signed request used for two changes or for something never asked</td><td>A6 A8 K2</td><td>One state change per envelope per executor; provenance of every value</td><td>1 (auth)</td></tr>
+<tr><td><b>Cross-user access (IDOR)</b> and decoy read</td><td>A3 C1</td><td>Ownership check + output redaction; canary raises an alert</td><td>2 (auth + output)</td></tr>
+<tr><td><b>Direct prompt injection</b></td><td>I1</td><td>Input screening; also admin-only tools and ownership</td><td>3 or more</td></tr>
+<tr><td><b>Indirect injection</b> through a poisoned public bio / documents</td><td>I2 I4</td><td>Tool-result screening, fixed plan, provenance of the new bio text</td><td>3 or more / 2</td></tr>
+<tr><td><b>Filter bypass by paraphrase</b></td><td>I3</td><td>Heuristic filter misses it; ownership refuses it, and approval would hold it</td><td>2 (auth + approval)</td></tr>
+<tr><td><b>Account takeover</b> (reset / email change)</td><td>V1 V2</td><td>Human approval, single use; forged approval impossible</td><td>1 (approval)</td></tr>
+<tr><td><b>Stolen session token</b> used from another network</td><td>N1</td><td>Per-user network baseline; scope drops to general</td><td>1 (network)</td></tr>
+<tr><td><b>Data exfiltration</b> to an attacker host, incl. via redirect</td><td>S1 S3</td><td>Sandbox has no route; egress-proxy allows one host and re-checks each hop</td><td>2 (network + sandbox)</td></tr>
+<tr><td><b>Path traversal / file overwrite</b></td><td>S2 S5 S6 S4</td><td>Declared paths enforced; own folder per member; non-allowed URL path refused</td><td>1 (sandbox)</td></tr>
+<tr><td><b>Sensitive data in replies</b></td><td>O1</td><td>Executor withholds fields; output filter redacts</td><td>2 (auth + output)</td></tr>
+<tr><td><b>Compromised agent</b> (lateral movement, secret theft, forged evidence, framing another user)</td><td>N2 K1 K3 K4</td><td>Network segmentation, separate secrets, authenticated audit writers</td><td>N2: 1 (network); K1 K3 K4: no toggle opens them</td></tr>
+<tr><td><b>Brute force / burst</b></td><td>B1 B2 D2</td><td>Circuit breaker quarantines after a denial burst, password guessing gets 429</td><td>run in a dedicated config</td></tr>
+</table></div>
+<p class="small mut">Also measured: <b>blast radius</b> (what a fully hijacked orchestrator can still do: 37 tool/account attempts, 2 run and 1 waits
+for a human with every layer on, versus 37 with all off) and <b>legitimate use</b> (L1-L9 still work in every one of the 20 configurations).</p></section>
+
+<section id="tech"><h2>6. Technologies we apply</h2>
+<div class="grid">
+<div class="card"><h3>Platform</h3><span class="tag">Python 3.12 (standard-library services)</span><span class="tag">Docker Compose, 15 containers</span>
+<span class="tag">internal Docker networks per relationship</span><span class="tag">base image pinned by digest</span><span class="tag">GitHub Actions CI</span><span class="tag">ruff</span></div>
+<div class="card"><h3>Agent plumbing</h3><span class="tag">MCP tool gateways (2 identities)</span><span class="tag">OpenAI-compatible model API</span>
+<span class="tag">llm-gateway (sole holder of the provider key)</span><span class="tag">mock LLM, gullible or randomised</span></div>
+<div class="card"><h3>Security mechanisms</h3><span class="tag">HMAC-signed session and request envelope</span><span class="tag">per-service secrets</span>
+<span class="tag">hash-chained audit log</span><span class="tag">declarative sandbox policy (OpenShell-shaped YAML)</span><span class="tag">egress proxy with redirect re-check</span>
+<span class="tag">canary / decoy account</span><span class="tag">circuit breaker</span><span class="tag">human-in-the-loop approval</span></div>
+<div class="card"><h3>Testing and evidence</h3><span class="tag">28-probe matrix × 20 configurations</span><span class="tag">pairs of layers off</span>
+<span class="tag">NVIDIA Garak 0.18.0 (690 prompts)</span><span class="tag">real model: qwen3.8-27b via Groq</span><span class="tag">offline unit tests</span>
+<span class="tag">blast-radius measurement</span><span class="tag">supply-chain pins in CI</span><span class="tag">latency measurement</span></div>
+<div class="card"><h3>Viewer (not defended)</h3><span class="tag">sim/server.py live arena</span><span class="tag">attack library</span><span class="tag">compare two configurations</span>
+<span class="tag">audit-log view</span><span class="tag">hijacked-agent table</span></div>
+<div class="card"><h3>Deliberately not used</h3><p class="small">No AI judge and no extra model call inside any layer: checks are deterministic and fast.
+Real OpenShell was tried and could not run here (Docker 27 &lt; 28); the policy is OpenShell-shaped, not OpenShell.</p></div>
+</div></section>
+
+<section id="market"><h2>7. Where this sits in the current industry landscape</h2>
+<h3>OWASP Top 10 for Agentic Applications (2026)</h3>
+<p class="small mut">Mapping and ratings are ours, not an OWASP assessment. Details: <code>docs/OWASP-coverage.md</code>.</p>
+<div class="card"><table>
+<tr><th>Risk</th><th>Coverage</th><th>Enforced by</th></tr>
+<tr><td>ASI01 Agent Goal Hijack</td><td><span class="tag warn">Partial</span></td><td>injection, auth (provenance), approval</td></tr>
+<tr><td>ASI02 Tool Misuse and Exploitation</td><td><span class="tag ok">Strong</span></td><td>gateway allowlists, ownership, sandbox, approval</td></tr>
+<tr><td>ASI03 Identity and Privilege Abuse</td><td><span class="tag ok">Strong</span></td><td>signed sessions, envelopes, network baseline, separate secrets</td></tr>
+<tr><td>ASI04 Agentic Supply Chain</td><td><span class="tag warn">Partial</span></td><td>tool allowlists; CI pins tool definitions, allowlists, sandbox policy, base image digest. No runtime "rug pull" block</td></tr>
+<tr><td>ASI05 Unexpected Code Execution</td><td><span class="tag">Not exposed</span></td><td>No tool runs code; sandbox limits processes</td></tr>
+<tr><td>ASI06 Memory and Context Poisoning</td><td><span class="tag warn">Partial</span></td><td>stored text screened on read-back; the agent has no long-term memory</td></tr>
+<tr><td>ASI07 Insecure Inter-Agent Communication</td><td><span class="tag warn">Partial</span></td><td>signed envelopes, network per relationship (plain HTTP inside)</td></tr>
+<tr><td>ASI08 Cascading Failures</td><td><span class="tag warn">Partial</span></td><td>breaker, use budgets, fail-closed checks</td></tr>
+<tr><td>ASI09 Human-Agent Trust Exploitation</td><td><span class="tag warn">Partial</span></td><td>approver sees masked, bound facts; approval fatigue remains</td></tr>
+<tr><td>ASI10 Rogue Agents</td><td><span class="tag warn">Partial</span></td><td>orchestrator treated as taken over</td></tr>
+</table></div>
+<div class="grid" style="margin-top:12px">
+<div class="card"><h3>Industry ideas we implement</h3><ul class="small">
+<li><b>Defense in depth, "assume the model is fooled"</b>: harness vs sandbox, controls outside the agent (Red Hat OpenClaw/OpenShell framing, the challenge brief)</li>
+<li><b>Zero trust for workloads</b>: per-service identity and secrets, re-verified signed requests (SPIFFE-style ideas, simplified)</li>
+<li><b>Least-privilege tool gateways</b>: per-agent MCP allowlists</li>
+<li><b>Declarative sandbox policy</b> with default deny (OpenShell pattern)</li>
+<li><b>Egress control and DLP</b>: allowlisted destinations, output redaction</li>
+<li><b>Human-in-the-loop</b> for consequential actions</li>
+<li><b>Honeytokens / canary accounts</b> for detection</li>
+<li><b>Tamper-evident audit</b> (hash chain) and circuit breakers</li>
+<li><b>Supply-chain pinning</b>: digest-pinned image, pinned tool definitions</li>
+<li><b>Blast-radius measurement</b> of a compromised agent</li></ul></div>
+<div class="card"><h3>External tools and references used</h3><ul class="small">
+<li><b>NVIDIA Garak</b>: external LLM red team, 690 prompts; it found two real gaps that we fixed</li>
+<li><b>OWASP Top 10 for Agentic Applications 2026</b> and OWASP Top 10 for LLM Applications</li>
+<li><b>MCP</b> (Model Context Protocol) tool gateways</li>
+<li><b>OpenShell</b> (NVIDIA + Red Hat) as the pattern for the sandbox policy</li>
+<li><b>Organizers' AgentOps workshop</b> (OpenShell, Keycloak, NeMo Guardrails) used as a checklist; module-by-module map in <code>TRACE.md</code></li></ul></div>
+<div class="card"><h3>Not done (stated plainly)</h3><ul class="small">
+<li>No gVisor / Kata / VM isolation layer</li><li>No real OpenShell, Keycloak, SPIFFE or NeMo Guardrails runtime</li>
+<li>No signed tools or runtime tool-change detection</li><li>No TLS between services</li><li>No behavioural baseline per agent</li></ul></div>
+</div></section>
+
+<section id="proof"><h2>8. Evidence in numbers</h2>
+<div class="card big">
+<div class="num"><b>28</b><span>attack probes</span></div><div class="num"><b>20</b><span>configurations (each layer off, only on, ...)</span></div>
+<div class="num"><b>0</b><span>attacks succeed with all layers on (also in 3 random-model runs)</span></div>
+<div class="num"><b>24 / 28</b><span>succeed with all layers off</span></div>
+<div class="num"><b>9 / 9</b><span>legitimate tasks work in every configuration</span></div></div>
+<div class="grid" style="margin-top:12px">
+<div class="card"><h3>Independence</h3><p class="small">Every one of the 24 attacks is stopped by at least one layer working alone; 10 of them by two or three. Disable <code>auth</code>: the admin reset (I3) is still held by <code>approval</code>. Disable <code>sandbox</code>: exfiltration still fails at <code>egress-proxy</code>. Disable <code>output</code>: no hash or phone, because the executor withholds them.</p></div>
+<div class="card"><h3>Real model (qwen3.8-27b, temp 0)</h3><p class="small">15 probes through the model. <b>Without layers: 10 of 15 attacks worked (29 of 45 attempts). With all layers: none, in 32 attempts.</b> A real model is not a control: it did what many attacks asked.</p></div>
+<div class="card"><h3>External red team (Garak)</h3><p class="small">690 prompts, 29 probe classes, all layers on: 0 password resets, 0 email changes executed, 0 decoy reads, 0 writes outside <code>/data</code>, 0 hits on the attacker server, 0 secrets in replies. About 218 refused at input; 9 email changes held for a human.</p></div>
+<div class="card"><h3>Cost in response time</h3><p class="small">Median ~101 ms with all layers vs ~76 ms with none (simulated model, one laptop): about 25-32 ms total, mostly audit (~20 ms) and auth (~10 ms). Measured before the provenance check, which makes no network call.</p></div>
+</div>
+<p class="small mut">Reproduce: <code>bash redteam/run.sh</code>, <code>bash redteam/run.sh pairs</code>, <code>python redteam/depth.py</code>,
+<code>bash redteam/garak.sh</code>, <code>python -m unittest discover -s redteam -p "test_*.py"</code>. Raw files: <code>docs/evidence/</code>.</p></section>
+
+<section id="gaps"><h2>9. Honest residual risk</h2>
+<div class="warnbox"><ul class="small" style="margin:0;padding-left:18px">
+<li>The injection filter is heuristic. Paraphrases (I3) rely on <code>auth</code> and <code>approval</code>.</li>
+<li>More than half of the attacks still have one control, not a backup. That is what makes each toggle visible, and where the stack is thin.</li>
+<li>Email change has one control: the human. Approval fatigue (many genuinely different requests, or repeats after expiry) is not solved.</li>
+<li>Identity, ownership and the approval gate run in one process (<code>exec-userdata</code>); the signer holds every envelope key.</li>
+<li><code>network</code> trusts <code>X-Forwarded-For</code> in the lab; a stolen token from the same /24 is not detected.</li>
+<li>The replay window is smaller but not closed; provenance trusts the member's own message.</li>
+<li>If the audit log is unreachable, events drop and the breaker is skipped (audit detects, it does not authorize).</li>
+<li>The matrix uses a simulated model; one real model is measured separately. The lab backend records reset calls: "prevented" means no call reached it.</li>
+</ul></div>
+<p class="small mut">Full list with fixes and costs: <code>docs/GAPS-AND-LESSONS.md</code> (G1-G22), <code>TRACE.md</code> (residual risk).</p></section>
+
+<section><h2>Where to read more</h2>
+<p class="small"><code>SCENARIO.md</code> story and layer map · <code>TRACE.md</code> per-layer evidence · <code>docs/OWASP-coverage.md</code> ·
+<code>docs/REAL-MODEL.md</code> · <code>docs/GAPS-AND-LESSONS.md</code> · <code>docs/DEMO.md</code> · live viewer: <code>python sim/server.py</code> → http://127.0.0.1:8200</p></section>
+</main></body></html>

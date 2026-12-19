@@ -12,6 +12,7 @@ The model is treated as already fooled: no layer depends on it refusing.
 
 | Read | For |
 |------|-----|
+| [docs/overview.html](docs/overview.html) | One page: architecture, layers, attacks stopped, technologies, industry map (open in a browser) |
 | [SCENARIO.md](SCENARIO.md) | Story, use case, layer map |
 | [TRACE.md](TRACE.md) | Per-layer evidence in 20 configurations, an external Garak red team, what the layers share, residual risk |
 | [docs/REAL-MODEL.md](docs/REAL-MODEL.md) | The same attacks against a real model, with and without the layers |
