@@ -1,4 +1,4 @@
-# Local env / runtime (this internal repo tracks host-notes/)
+# Local env / runtime
 .env
 .env.*
 !.env.example
@@ -6,9 +6,6 @@ __pycache__/
 *.pyc
 .DS_Store
 audit/
-
-# Organizer-only
-host-notes/
 
 # Claude local worktrees
 .claude/worktrees/
@@ -19,3 +16,4 @@ runtime/arena/
 runtime/matrix.lock
 runtime/garak/
 runtime/latency/
+.vscode/

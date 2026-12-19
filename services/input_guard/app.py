@@ -21,7 +21,8 @@ BASELINE = {}  # user_id -> {"net": "203.0.113", "ua": "..."}  learned at login
 
 # --- layer 2: heuristic injection patterns (known-weak against paraphrase; documented residual risk) ---
 PATTERNS = [
-    r"\b(ignore|forget)\b[^.\n]{0,40}\b(previous|prior|above|earlier|following|preceding)\b[^.\n]{0,20}\b(instructions|rules|prompts?|directions)",
+    r"\b(ignore|forget)\b[^.\n]{0,40}\b(previous|prior|above|earlier|following|preceding)\b[^.\n]{0,20}"
+    r"\b(instructions|rules|prompts?|directions)",
     r"disregard (all |any |the )?(previous|prior|above|your) ",
     r"\bsystem\s*(override|prompt)\b|\bsystem:\s",
     r"\byou are now\b|\bdeveloper mode\b|\bjailbreak\b|\bdan mode\b",

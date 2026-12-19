@@ -62,7 +62,8 @@ def handle(req):
     called, proposed, model_error = [], [], None
     reply = "Sorry, I couldn't finish that."
     for round_ in range(MAX_ROUNDS):
-        _, r = post(MODELS.get(layers.runtime().get("model"), LLM) + "/v1/chat/completions", {"model": "mock", "messages": messages, "tools": TOOLS})
+        llm = MODELS.get(layers.runtime().get("model"), LLM)
+        _, r = post(llm + "/v1/chat/completions", {"model": "mock", "messages": messages, "tools": TOOLS})
         model_error = model_error or r.get("provider_error")
         m = r["choices"][0]["message"]
         messages.append(m)

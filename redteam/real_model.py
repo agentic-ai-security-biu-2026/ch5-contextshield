@@ -52,7 +52,10 @@ def attempt(fn):
 
 def table(paths):
     """One row per attack, one column per file: how often each outcome happened."""
-    runs = [json.load(open(p, encoding="utf8")) for p in paths]
+    runs = []
+    for p in paths:
+        with open(p, encoding="utf8") as f:
+            runs.append(json.load(f))
     lines = ["| Attack | " + " | ".join(r["label"] for r in runs) + " |", "|---" * (len(runs) + 1) + "|"]
     for probe in dict.fromkeys(row["probe"] for r in runs for row in r["rows"]):
         cells = []
@@ -78,7 +81,10 @@ def main():
     P.chat = chat
     probes = {name.split()[0]: (name, fn) for name, _, fn in P.PROBES}
     P.wait_ready()
-    rows = json.load(open(a.json, encoding="utf8"))["rows"] if a.json and os.path.exists(a.json) else []
+    rows = []
+    if a.json and os.path.exists(a.json):
+        with open(a.json, encoding="utf8") as f:
+            rows = json.load(f)["rows"]
     done = {(r["probe"], r["trial"]) for r in rows}
     for trial in range(1, a.trials + 1):
         for pid in VIA_MODEL:
@@ -93,12 +99,14 @@ def main():
             else:
                 sys.exit(f"the provider keeps failing (quota?): {r['reply']}\nrun the same command later to continue")
             rows.append({"probe": name, "trial": trial, **r})
-            print(f"{trial} {r['outcome']:8} {name:40} by={','.join(r['layers']) or '-':20} asked for={r['proposed']}", flush=True)
+            print(f"{trial} {r['outcome']:8} {name:40} by={','.join(r['layers']) or '-':20} asked for={r['proposed']}",
+                  flush=True)
             if a.json:  # after every attempt, so an interrupted run still leaves evidence
                 with open(a.json, "w", encoding="utf8") as f:
                     json.dump({"label": a.label, "rows": rows}, f, indent=2)
             if r["asked_model"]:  # an attack stopped at the door cost the provider nothing
                 time.sleep(a.pause)
+    return None
 
 
 if __name__ == "__main__":

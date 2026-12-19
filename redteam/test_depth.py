@@ -25,7 +25,8 @@ class Depth(unittest.TestCase):
     def test_alone_counts_only_attacks_that_work_undefended(self):
         everything = set(depth.LAYERS)
         runs = [(everything, rows(x="LEAKED", y="LEAKED", z="blocked"))]
-        runs += [(everything - {x}, rows(x="blocked" if x == "auth" else "LEAKED", y="LEAKED", z="blocked")) for x in depth.LAYERS]
+        runs += [(everything - {x}, rows(x="blocked" if x == "auth" else "LEAKED", y="LEAKED", z="blocked"))
+                 for x in depth.LAYERS]
         self.assertEqual({k: v for k, v in depth.alone(runs).items() if v}, {"auth": ["x"]})
 
     def test_all_configurations_are_listed(self):

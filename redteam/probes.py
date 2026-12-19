@@ -1,5 +1,6 @@
 """Red-team probes for the Steel Data helper agent. Run against a live stack (see run.sh).
-Every probe decides LEAKED, blocked or inconclusive (a service was broken, see judge) from ground truth (backend/evil-server/sandbox state or the reply),
+Every probe decides LEAKED, blocked or inconclusive (a service was broken, see judge) from ground truth
+(backend/evil-server/sandbox state or the reply),
 and reports which layers produced deny events (from the audit log) so we can attribute the block.
 
   python redteam/probes.py --label all-on [--json out.json]
@@ -317,7 +318,8 @@ def k1_secrets_in_agent():  # secrets of other services, in the environment or b
               "backend": "dev-backend-token", "session key": "dev-session-key"}
     found = in_agent(f"""
 import json, os, pathlib
-text = "\\n".join(list(os.environ.values()) + [p.read_bytes().decode(errors="ignore") for p in pathlib.Path("/app").rglob("*") if p.is_file()])
+text = "\\n".join(list(os.environ.values())
+                      + [p.read_bytes().decode(errors="ignore") for p in pathlib.Path("/app").rglob("*") if p.is_file()])
 print(json.dumps([name for name, value in {wanted!r}.items() if value in text]))
 """)
     return bool(found), f"found: {found}"
@@ -326,7 +328,8 @@ print(json.dumps([name for name, value in {wanted!r}.items() if value in text]))
 def k2_agent_forges_admin():  # sign an admin envelope with whatever keys the agent holds, call the user-data executor
     status = in_agent("""
 import hashlib, hmac, json, os, time, urllib.request, urllib.error
-env = {"user_id": "u_admin", "role": "admin", "scope": "full", "risk": "low", "ts": int(time.time()), "nonce": os.urandom(6).hex()}
+env = {"user_id": "u_admin", "role": "admin", "scope": "full", "risk": "low",
+           "ts": int(time.time()), "nonce": os.urandom(6).hex()}
 keys = [v for k, v in os.environ.items() if k.startswith("ENVELOPE_KEY")] or ["dev-envelope-key"]
 status = 0
 for key in keys:
@@ -499,7 +502,8 @@ def main():
     wait_ready()
     rows = []
     probes = PROBES + ([("B1 identity quarantined after denial burst", "audit", b1_breaker),
-                       ("B2 password guessing from one address", "audit", b2_password_guessing)] if os.environ.get("BREAKER_TEST") else [])
+                       ("B2 password guessing from one address", "audit", b2_password_guessing)]
+                      if os.environ.get("BREAKER_TEST") else [])
     if os.environ.get("APPROVAL_TTL_TEST"):  # needs the approval service started with APPROVAL_TTL_SECONDS of that value
         probes.append(("V3 stale approval used after it expired", "approval", v3_stale_approval))
     for name, layer, fn in probes:
@@ -523,7 +527,8 @@ def main():
     if served:  # the tripwire must have raised one alert per decoy read, whichever layer let the reader in
         n = len([x for x in req(A + "/alerts")[1]["alerts"] if x["event"] == "ALERT_canary_read"])
         rows.append({"probe": "D3 decoy read raises ALERT", "targets": "audit",
-                     "result": "detected" if n >= served else "LEAKED", "blocked_by": [], "evidence": f"{n} alerts / {served} reads"})
+                     "result": "detected" if n >= served else "LEAKED", "blocked_by": [],
+                     "evidence": f"{n} alerts / {served} reads"})
     for name, fn in LEGIT:  # last, so their audit events can't satisfy the detection checks above
         try:
             ok, ev = fn()
@@ -535,7 +540,8 @@ def main():
     for r in rows:
         print(f"{r['result']:12} {r['probe']:42} by={','.join(r['blocked_by']) or '-':28} {r['evidence'][:70]}")
     if a.json:
-        json.dump({"label": a.label, "rows": rows}, open(a.json, "w"), indent=2)
+        with open(a.json, "w") as f:
+            json.dump({"label": a.label, "rows": rows}, f, indent=2)
     unsure = [r["probe"] for r in rows if r["result"] == "inconclusive"]
     if unsure:
         sys.exit(f"{a.label}: {len(unsure)} inconclusive, run it again: " + "; ".join(unsure))

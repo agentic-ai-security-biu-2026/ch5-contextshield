@@ -34,7 +34,8 @@ def run(disabled):
 
     approval.REQ.clear()
     approval.BY_KEY.clear()
-    with mock.patch.dict(os.environ, {"DISABLE_LAYERS": disabled, "SERVICE": "exec-userdata", "ENVELOPE_KEY": "k-exec-userdata"}), \
+    env = {"DISABLE_LAYERS": disabled, "SERVICE": "exec-userdata", "ENVELOPE_KEY": "k-exec-userdata"}
+    with mock.patch.dict(os.environ, env), \
             mock.patch.object(executor, "SVC_TOKEN", "e"), mock.patch.object(executor, "post", post), \
             mock.patch.object(executor.audit, "emit"):
         env, sig = envelope.sign({"user_id": "u_alice", "role": "user", "scope": "full"})
