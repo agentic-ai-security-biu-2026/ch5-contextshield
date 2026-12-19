@@ -288,7 +288,7 @@ What was wrong in our own defences, how we found it, how we fixed it, and what e
 - The approver sees the start of the user's message with addresses and long secrets masked; a short password typed
   into the chat would still show. Pending approvals live in memory and are lost on restart.
 - Log integrity is checked against the file on disk and the chain continues across a restart, but the hash is not keyed and nothing anchors the end: someone who can write the volume can rewrite the whole chain or cut its tail unnoticed.
-- The network context check is skipped after a restart (no baseline) and trusts `X-Forwarded-For`.
+- The network context check is skipped after a restart (no baseline) and trusts `X-Forwarded-For`. A client can also choose the address the baseline is built from. In production a reverse proxy must overwrite the header and the guard must accept it only from that proxy; in this lab the only client is the host, so trusting a proxy address would add no protection, and the probes use the header to simulate other addresses.
 - No personal-data check on input. The output filter is regex-based and encoding gets past it.
 - Exports are never deleted and there is no quota: 99 files per name, but any number of names.
 - A signed envelope is bound to the values in the member's message (G15), not to one tool.
