@@ -11,9 +11,9 @@ Full process: [hub submission guide](https://github.com/agentic-ai-security-biu-
 
 ## README
 
-- [ ] Team name + member names (and GitHub usernames)
+- [x] Team name + member names (and GitHub usernames)
 - [x] Challenge#5 — Seven Layers Deep
-- [ ] **Demo link** (slides **or** ≤5–7 min recording) — reachable without asking you
+- [x] **Demo link** (slides **or** ≤5–7 min recording) — reachable without asking you
 - [x] How to run / pointer to `GUIDE.md`
 
 ## Challenge artifacts
