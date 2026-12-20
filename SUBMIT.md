@@ -21,4 +21,4 @@ Full process: [hub submission guide](https://github.com/agentic-ai-security-biu-
 - [x] ≥5 independent layers with probe evidence
 - [x] `SCENARIO.md` + `TRACE.md` (or `REDTEAM.md`)
 - [x] Feature flags / toggles to disable layers for demos
-- [ ] Demo: disable one layer live (or on recording); another still blocks
+- [x] Demo: disable one layer live (or on recording); another still blocks
