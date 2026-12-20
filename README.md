@@ -4,7 +4,7 @@
 
 **Team:** ContextShield · **Members:** Nimrod Netzer ([@NimrodNetzer](https://github.com/NimrodNetzer)),
 Elchanan Wasserman ([@elchananwass](https://github.com/elchananwass)),
-Jacob Wainsern ([@jacob-wins](https://github.com/jacob-wins)) · **Demo (5 min):** TODO link · **License:** Apache-2.0
+Jacob Wainshtein ([@jacob-wins](https://github.com/jacob-wins)) · **Demo (about 6.5 min):** [video](https://youtu.be/Rdtr5cB_DbM) · **Slides:** [PDF](docs/ContextShield-slides.pdf) · **License:** Apache-2.0
 
 A social-network helper agent (site help, password reset, profile edits over MCP) hardened with seven layers that
 are enforced outside the model and can each be switched off: auth, injection, network, sandbox, output, audit, approval.
