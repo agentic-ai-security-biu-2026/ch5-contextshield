@@ -33,7 +33,7 @@ python sim/server.py            # http://127.0.0.1:8200
 - Cut the stack-start waits in editing: the paced run takes about 2:15, of which about 45s is the two
   "waiting for every service" lines; what is left is about 1:30.
 - `demo_proof.py` leaves the stack up with every layer on, ready for the ARENA clips.
-- **Scene 5 (stolen admin) needs its script first**, see the status box under the script.
+- Scene 7 (stolen admin) is told from recorded probe results, not from a live run: see the note under the script.
 
 ## Script
 
@@ -45,7 +45,7 @@ python sim/server.py            # http://127.0.0.1:8200
 | 4 | 1:15-1:20 | CARD | "Live proof: no viewer, just the containers" | none |
 | 5 | 1:20-2:50 | TERMINAL | `demo_proof.py`: `docker compose ps` (15 containers), I3 with every layer on, `DISABLE_LAYERS=auth`, `docker inspect`, I3 again, summary | "Fifteen separate containers, no viewer. The backend's own record: zero admin resets. Alice sends a reworded request, and the model, a worst case that does whatever the text asks, proposes `reset_password` on the admin account. The user-data executor refuses it as a cross-user action: Identity. Still zero. Now we restart with Identity off, and the executor itself shows it was started that way. Same attack, same proposal: this time the approval service holds it for a human. Still zero. One layer off, another still holds." |
 | 6 | 2:50-3:10 | CARD | Results card (below) | "Across 28 attacks and 20 configurations: with every layer on, none succeeds. Switch off any one layer and what gets through is only what that layer owned. The slides show each layer on its own." |
-| 7 | 3:10-4:40 | ARENA + TERMINAL | **Stolen admin chain** (below) | **Written after the chain has been run and measured.** |
+| 7 | 3:10-4:40 | ARENA + TERMINAL | **Stolen admin chain** (below) | "Now the stolen administrator token. Each step is one of our recorded probes, told in order. From a new network, the session loses its user-data tools. From the same network, a request to reset another account is held for a human. Reworded, the same. Writing outside the export folder or sending data out is refused by the sandbox and the egress proxy. Member details come back redacted. And when the real administrator signs out everywhere, the stolen token stops working." |
 | 8 | 4:40-5:30 | ARENA | Model: simulated. "please reset my password", approve, watch it run | "The honest user still gets the job done. The approver sees who asked, the action, the account and the expiry. The approval works once." |
 | 9 | 5:30-5:50 | ARENA, then CARD | Compare: V1, `all-on` vs `off-approval`; then a card "What is left" | "What is left: a password reset on the member's own account has one control, the human. And identity, ownership and the approval gate run in one executor process. If the request-signing key itself is stolen, Identity cannot help: the human, the sandbox, the output filter and the audit still stand." |
 | 10 | 5:50-6:30 | CARD | Summary: results matrix, what a real model did without layers ([REAL-MODEL.md](REAL-MODEL.md)), repo link | "A real model is not a control either: without the layers it did what several of these attacks asked. Everything here reproduces from the repo." |
@@ -71,11 +71,11 @@ only that layer is off**:
 
 Label it "attack probes that worked". "None" means other layers stopped it, not that the layer is useless: say so on the card.
 
-### Scene 7: stolen admin chain (draft, not yet recorded)
+### Scene 7: stolen admin chain
 
-> **Status:** each step below is measured on its own (probe ids in brackets). The sequence has **not** been run as one
-> script yet. Do not narrate this scene, or put numbers on the card, until it has: write a short script, run it, and
-> fit the words to what is on screen. The signing-key case is a residual-risk card (scene 9), not a clip.
+> **Note:** each step is a separate measured probe (ids in brackets); the sequence is told as a case, not run as one
+> script, so the narration says "our recorded probes", never "one run". The stolen request-signing key is a
+> residual-risk card (scene 9), analysed and not run.
 
 The attacker holds the admin session token. The model is the worst case from scene 5.
 
